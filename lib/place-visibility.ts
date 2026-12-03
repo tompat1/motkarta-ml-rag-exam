@@ -1,3 +1,5 @@
+import { passesMapPublicationGate, type GateablePlace } from "./stockholm-boundary-gate.ts";
+
 /** Publication controls, separate from venue quality and recommendation scores. */
 export type PlaceIdentity = {
   id: number;
@@ -9,7 +11,7 @@ export type PlaceIdentity = {
   longitude?: number | null;
 };
 
-type PublicationPlace = PlaceIdentity & {
+type PublicationPlace = PlaceIdentity & GateablePlace & {
   lifecycleState?: string;
   validationLabel?: string | null;
   duplicateResolution?: string | null;
@@ -52,6 +54,7 @@ export function samePlaceIdentity(place: PlaceIdentity, other: PlaceIdentity): b
 export function filterPublishedPlaces<T extends PublicationPlace>(places: T[], blocked: PlaceIdentity[] = []): T[] {
   const exclusions = [...blocked, ...places.filter((place) => isClosedPlace(place) || isCommercialPlace(place))];
   return places.filter((place) => !isUnpublishedPlace(place)
+    && passesMapPublicationGate(place)
     && !exclusions.some((other) => samePlaceIdentity(place, other)));
 }
 

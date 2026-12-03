@@ -2,6 +2,14 @@ import { scorePlace } from '../scoring.ts';
 import type { ConciergePlace, QueryContext, RankedCandidate } from './contracts.ts';
 import { includesPhrase, normalize, placeFacts } from './facts.ts';
 import { coordinates, distanceKm, eligiblePlace, specialtyEligible } from './gates.ts';
+import {
+  STOCKHOLM_CENTER,
+  hasProximityCue,
+  isNearStockholmShoreline,
+  matchesGeoQuadrant,
+  resolveCatalogPlaceAnchor,
+  type GeoAnchor,
+} from './geography.ts';
 import { dishMatchTerms, mealCuisineIds } from './cuisine-dishes.ts';
 import { isCuisineTerm, type Intent, parseIntent, queryTerms, tokenAlternatives } from './intent.ts';
 import { reciprocalRankFusion } from './hybrid_search.ts';
@@ -150,6 +158,27 @@ export function isCafeVenue(place: ConciergePlace | import('../scoring.ts').Plac
   return tags.some((t) => ['café', 'cafe', 'coffee shop', 'fika', 'konditori', 'specialty coffee'].includes(t));
 }
 
+const WATERFRONT_EXPLICIT_RE = /\b(sjöutsikt|sjoutsikt|vattenutsikt|havsutsikt|waterfront|sea view|water view|lake view|vid vattnet|by the water|sjökrog|sjokrog|utsikt över vattnet)\b/i;
+const WATERFRONT_LOCATION_RE = /\b(norr mälarstrand|söder mälarstrand|mälarstrand|malarstrand|strandvägen|strandvagen|skeppsbron|skeppsholmen|kastellholmen|riddarholmskajen|fjäderholm\w*|fjaderholm\w*|nacka strand|hornsbergs strand|kungsbro strand|stadsgårdshamnen|stadsgardskajen|hammarby kaj|djurgårdsbrunn|djurgardsbrunn|mälarpaviljongen|malarpaviljongen|mälardrottningen|malardrottningen|ångbåtsbryggan|angbatsbryggan)\b/i;
+const WATERFRONT_NAME_RE = /\b(brygga|bryggan|kaj|kajen|pir|piren|sjökrog|sjokrog)\b/i;
+
+export function isWaterfrontVenue(place: ConciergePlace | import('../scoring.ts').PlaceInput): boolean {
+  const name = place.name || '';
+  const area = place.area || '';
+  const address = (place as ConciergePlace).address || '';
+  const note = place.note || '';
+  const tags = (place.tags || []).join(' ');
+  const factsText = ((place as ConciergePlace).sourceFacts || [])
+    .map((f) => `${f.value || ''} ${f.source || ''}`)
+    .join(' ');
+  const fullText = `${name} ${area} ${address} ${note} ${tags} ${factsText}`;
+  if (WATERFRONT_EXPLICIT_RE.test(fullText)) return true;
+  if (WATERFRONT_LOCATION_RE.test(`${name} ${area} ${address} ${note}`)) return true;
+  if (WATERFRONT_NAME_RE.test(name)) return true;
+  if (isNearStockholmShoreline(place)) return true;
+  return false;
+}
+
 export function satisfiesConstraints(candidate: RankedCandidate, intent: Intent, context: QueryContext): boolean {
   const { place, facts } = candidate;
   const attributes = `${facts.facts.filter((fact) => ['dish', 'tags', 'cuisine'].includes(fact.field)).map((fact) => fact.value).join(' ')} ${place.cuisine || ''} ${(place.tags || []).join(' ')} ${place.note || ''}`;
@@ -179,6 +208,8 @@ export function satisfiesConstraints(candidate: RankedCandidate, intent: Intent,
     );
     if (!hasAtmosphere) return false;
   }
+  if (intent.waterfront && !isWaterfrontVenue(place)) return false;
+  if (intent.geoQuadrant && !matchesGeoQuadrant(place, intent.geoQuadrant)) return false;
   if (intent.hiddenGem && !place.hiddenGem.eligible) return false;
 
   const isMealCuisine = intent.cuisineKinds.some((c) => MEAL_CUISINES.has(normalize(c)));
@@ -238,22 +269,31 @@ export function lexicalCandidates(query: string, places: ConciergePlace[], conte
   const intent = parseIntent(query, context);
   if (intent.outsideStockholm || intent.excludedBrandRequested || intent.openNow || ((intent.near || context.radiusKm !== undefined) && !coordinates(context.location))) return [];
   const normalizedQuery = normalize(intent.positive);
-  const namedIds = exactNameIds(query, places);
+  const resolvedPlaceAnchor: GeoAnchor | null = !intent.geoAnchor && hasProximityCue(intent.positive)
+    ? resolveCatalogPlaceAnchor(intent.positive, places)
+    : null;
+  const activeAnchor: GeoAnchor | null = intent.geoAnchor ?? resolvedPlaceAnchor;
+  const effectiveTerms = resolvedPlaceAnchor
+    ? intent.terms.filter((t) => !resolvedPlaceAnchor.matchedAliases.includes(t))
+    : intent.terms;
+  const namedIds = activeAnchor ? new Set<number>() : exactNameIds(query, places);
   const isMealCuisine = intent.cuisineKinds.some((c) => MEAL_CUISINES.has(normalize(c)));
   const excludedNames = new Set((intent.excludedPlaceNames ?? []).map(normalize));
   const candidates: RankedCandidate[] = [];
   const seen = new Set<number>();
+  const sv = intent.language === 'sv';
   for (const place of places) {
     if (seen.has(place.id) || (namedIds.size && !namedIds.has(place.id)) || !eligiblePlace(place)) continue;
+    if (activeAnchor?.excludePlaceId === place.id) continue;
     if (intent.isPagination && excludedNames.has(normalize(place.name))) continue;
     seen.add(place.id);
     const facts = placeFacts(place);
     const placeTags = (place.tags || []).join(' ');
     const placeNote = place.note || '';
     const searchableText = normalize(`${facts.document} ${place.name} ${place.kind || ''} ${place.area || ''} ${place.cuisine || ''} ${placeNote} ${placeTags}`);
-    const exact = isExactPlaceMatch(normalizedQuery, place.name);
-    const matchingTerms = intent.terms.filter((term) => matchesTerm(term, searchableText));
-    const numericTerms = intent.terms.filter((term) => /^\d+$/.test(term));
+    const exact = !activeAnchor && isExactPlaceMatch(normalizedQuery, place.name);
+    const matchingTerms = effectiveTerms.filter((term) => matchesTerm(term, searchableText));
+    const numericTerms = effectiveTerms.filter((term) => /^\d+$/.test(term));
     if (numericTerms.length > 0 && !numericTerms.some((term) => matchesTerm(term, searchableText))) {
       continue;
     }
@@ -290,6 +330,7 @@ export function lexicalCandidates(query: string, places: ConciergePlace[], conte
       (intent.pub && isPub) ||
       (intent.bakery && isBakery) ||
       (intent.cafe && isCafe) ||
+      (intent.waterfront && isWaterfrontVenue(place)) ||
       (intent.specialty && specialtyEligible(place));
 
     // Multi-field full-text BM25-style weighting
@@ -298,9 +339,9 @@ export function lexicalCandidates(query: string, places: ConciergePlace[], conte
     const normTags = normalize(placeTags);
     const normNote = normalize(placeNote);
     let fullTextScore = 0;
-    if (intent.terms.length > 0) {
+    if (effectiveTerms.length > 0) {
       let weightSum = 0;
-      for (const term of intent.terms) {
+      for (const term of effectiveTerms) {
         let maxWeight = 0;
         if (matchesTerm(term, normName)) maxWeight = Math.max(maxWeight, 4.0);
         if (matchesTerm(term, normCuisine)) maxWeight = Math.max(maxWeight, 3.5);
@@ -309,11 +350,11 @@ export function lexicalCandidates(query: string, places: ConciergePlace[], conte
         if (matchesTerm(term, normalize(facts.document))) maxWeight = Math.max(maxWeight, 1.0);
         weightSum += maxWeight;
       }
-      fullTextScore = weightSum / (4.0 * intent.terms.length);
+      fullTextScore = weightSum / (4.0 * effectiveTerms.length);
     }
 
-    const lexicalScore = Math.max(matchingTerms.length / Math.max(1, intent.terms.length), fullTextScore);
-    const relevant = exact || lexicalScore > 0 || cuisineMatch || categoryRelevant || (!intent.terms.length && (intent.area || intent.bar || intent.cocktail || intent.wineBar || intent.pub || intent.bakery || intent.cafe || intent.dinner || intent.hiddenGem || intent.atmosphere || intent.near || intent.exclusions.length || intent.priceMax !== null || intent.filters.near_public_transport));
+    const lexicalScore = Math.max(matchingTerms.length / Math.max(1, effectiveTerms.length), fullTextScore);
+    const relevant = exact || lexicalScore > 0 || cuisineMatch || categoryRelevant || (!effectiveTerms.length && (intent.area || activeAnchor || intent.geoExtreme || intent.geoQuadrant || intent.bar || intent.cocktail || intent.wineBar || intent.pub || intent.bakery || intent.cafe || intent.dinner || intent.hiddenGem || intent.atmosphere || intent.waterfront || intent.near || intent.exclusions.length || intent.priceMax !== null || intent.filters.near_public_transport));
     if (!relevant) continue;
     const preferences: import('../scoring.ts').UserPreferences = {
       kind: intent.dinner || isMealCuisine || intent.bar ? 'Restaurant' : intent.specialty ? 'Specialty coffee' : intent.bakery ? 'Bakery' : intent.cafe ? 'Café' : undefined,
@@ -323,9 +364,62 @@ export function lexicalCandidates(query: string, places: ConciergePlace[], conte
     };
     const candidate: RankedCandidate = { place: scorePlace(place, preferences), facts, exact, lexicalScore, fusionScore: 0 };
     if (!satisfiesConstraints(candidate, intent, context)) continue;
+
+    if (activeAnchor) {
+      if (!coordinates(place)) continue;
+      const dist = distanceKm(activeAnchor, place);
+      candidate.distanceKm = dist;
+      const distLabel = dist < 1 ? `${Math.round(dist * 1000)} m` : `${dist.toFixed(1)} km`;
+      candidate.geoSummary = sv
+        ? `${distLabel} från ${activeAnchor.name}`
+        : `${distLabel} from ${activeAnchor.name}`;
+    } else if (intent.geoExtreme === 'most_central') {
+      if (!coordinates(place)) continue;
+      const dist = distanceKm(STOCKHOLM_CENTER, place);
+      candidate.distanceKm = dist;
+      const distLabel = dist < 1 ? `${Math.round(dist * 1000)} m` : `${dist.toFixed(1)} km`;
+      candidate.geoSummary = sv
+        ? `${distLabel} från Sergels Torg`
+        : `${distLabel} from Sergels Torg`;
+    } else if (intent.geoExtreme) {
+      if (!coordinates(place)) continue;
+      if (intent.geoExtreme === 'northernmost') {
+        candidate.geoSummary = sv ? `Långt norrut (${place.latitude.toFixed(3)}°N)` : `Northern Stockholm (${place.latitude.toFixed(3)}°N)`;
+      } else if (intent.geoExtreme === 'southernmost') {
+        candidate.geoSummary = sv ? `Långt söderut (${place.latitude.toFixed(3)}°N)` : `Southern Stockholm (${place.latitude.toFixed(3)}°N)`;
+      } else if (intent.geoExtreme === 'easternmost') {
+        candidate.geoSummary = sv ? `Långt österut (${place.longitude.toFixed(3)}°E)` : `Eastern Stockholm (${place.longitude.toFixed(3)}°E)`;
+      } else if (intent.geoExtreme === 'westernmost') {
+        candidate.geoSummary = sv ? `Långt västerut (${place.longitude.toFixed(3)}°E)` : `Western Stockholm (${place.longitude.toFixed(3)}°E)`;
+      }
+    }
     candidates.push(candidate);
   }
-  candidates.sort((a, b) => {
+
+  let filteredCandidates = candidates;
+  if (activeAnchor) {
+    const primaryRadius = intent.geoRadiusKm ?? 1.2;
+    const withinPrimary = candidates.filter((c) => (c.distanceKm ?? Infinity) <= primaryRadius);
+    if (withinPrimary.length >= 3 || intent.geoRadiusKm !== null) {
+      filteredCandidates = withinPrimary;
+    } else {
+      const withinFallback = candidates.filter((c) => (c.distanceKm ?? Infinity) <= 2.5);
+      filteredCandidates = withinFallback.length > 0 ? withinFallback : withinPrimary;
+    }
+  }
+
+  filteredCandidates.sort((a, b) => {
+    if (intent.geoExtreme) {
+      if (intent.geoExtreme === 'northernmost') return (b.place.latitude ?? 0) - (a.place.latitude ?? 0);
+      if (intent.geoExtreme === 'southernmost') return (a.place.latitude ?? 0) - (b.place.latitude ?? 0);
+      if (intent.geoExtreme === 'easternmost') return (b.place.longitude ?? 0) - (a.place.longitude ?? 0);
+      if (intent.geoExtreme === 'westernmost') return (a.place.longitude ?? 0) - (b.place.longitude ?? 0);
+      if (intent.geoExtreme === 'most_central') return (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity);
+    }
+    if (activeAnchor) {
+      const distDiff = (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity);
+      if (Math.abs(distDiff) > 0.08) return distDiff;
+    }
     if (Number(b.exact) !== Number(a.exact)) return Number(b.exact) - Number(a.exact);
     if (b.lexicalScore !== a.lexicalScore) return b.lexicalScore - a.lexicalScore;
 
@@ -336,6 +430,16 @@ export function lexicalCandidates(query: string, places: ConciergePlace[], conte
     }
 
     const DRINK_CUISINES = new Set(['bar', 'pub', 'wine bar', 'vinbar', 'cocktail']);
+    const aDirect = intent.cuisineKinds.some((c) => {
+      const target = `${a.place.cuisine ?? ''} ${(a.place.tags ?? []).join(' ')}`;
+      return includesPhrase(target, c);
+    });
+    const bDirect = intent.cuisineKinds.some((c) => {
+      const target = `${b.place.cuisine ?? ''} ${(b.place.tags ?? []).join(' ')}`;
+      return includesPhrase(target, c);
+    });
+    if (bDirect !== aDirect) return Number(bDirect) - Number(aDirect);
+
     const aPrimary = intent.cuisineKinds.some((c) => {
       const target = `${a.place.cuisine ?? ''} ${(a.place.tags ?? []).join(' ')}`;
       return includesPhrase(target, c) || (!DRINK_CUISINES.has(normalize(c)) && tokenAlternatives(c).some((term) => includesPhrase(target, term)));
@@ -387,7 +491,7 @@ export function lexicalCandidates(query: string, places: ConciergePlace[], conte
   const seenGeo = new Set<string>();
   const seenNameArea = new Set<string>();
 
-  for (const candidate of candidates) {
+  for (const candidate of filteredCandidates) {
     const p = candidate.place;
     if (seenIds.has(p.id)) continue;
     if (p.osmIdentity && seenOsm.has(p.osmIdentity)) continue;

@@ -1,10 +1,10 @@
 # Motkarta — End-to-End ML & Hybrid Vector RAG Portfolio
 
-> **Course Exam Repository**: From Exploratory Data Analysis (EDA) and Deterministic Quality Gates to Multi-Signal Scoring, Cross-Validated ML, and Production Hybrid Vector RAG over Stockholm's Independent Food Map (**3,140 published venues**, **3,134 indexed 1,024-dim vectors**).
+> **Course Exam Repository**: From Exploratory Data Analysis (EDA) and Deterministic Quality Gates to Multi-Signal Scoring (`transparent-scorer-v1.2`), Cross-Validated ML, and Production Hybrid Vector RAG over Stockholm's Independent Food Map (**3,301 published venues** across **18 verified curated sources**, **3,134+ indexed 1,024-dim vectors**).
 
 > **How to Evaluate This Repository**
 > - **Viewing on GitHub (no setup required):** Every architecture diagram, all 9 SVG charts, all 4 pre-executed Jupyter notebooks (with saved outputs & inline graphics), and all evaluation reports in `docs/ml/` render directly in the browser.
-> - **Running locally (optional reproducibility check):** Terminal setup is only needed if you clone the repository to regenerate the figures/notebooks or execute the 67 automated tests (see Section 1 below).
+> - **Running locally (optional reproducibility check):** Terminal setup is only needed if you clone the repository to regenerate the figures/notebooks or execute the 72 automated tests (see Section 1 below).
 
 ---
 
@@ -14,7 +14,7 @@
 
 ### One-Command Full Exam Setup & Verification
 
-Run this single command from the repository root to create `.venv`, install Python dependencies, regenerate all 9 real-data SVG charts & architecture diagrams, re-execute all 4 Jupyter notebooks, and verify all 67 automated tests (54 Python + 13 Node):
+Run this single command from the repository root to create `.venv`, install Python dependencies, regenerate all 9 real-data SVG charts & architecture diagrams, re-execute all 4 Jupyter notebooks, and verify all 72 automated tests (55 Python + 17 Node):
 
 ```bash
 bash scripts/verify_exam.sh
@@ -113,6 +113,17 @@ A production RAG system must know **when and why to abstain** rather than guessi
 - **Strict Fallback Gating**: Only `no_verified_match` and `insufficient_evidence` may trigger the filtered external-search fallback (`lib/concierge/response.ts`); missing context (`missing_location`, `ambiguous_query`), policy exclusions (`excluded_chain`, `outside_stockholm`), and unsupported live checks (`unsupported_live_hours`) never trigger unnecessary web searches.
 - **No Fake Confidence Percentages**: Clients use `abstentionReason` to surface an honest limitation and concrete next action — never converting raw cosine similarity or LLM self-assessment into an uncalibrated user-facing confidence percentage.
 - **Full-Stack Contract & Verification**: Implemented across `lib/concierge/contracts.ts`, `lib/concierge/response.ts`, `functions/api/concierge.ts`, `src/app/concierge-client.ts`, `src/components/ConciergeAnswerView.tsx`, canonical ML docs (`docs/ml/concierge-rag.md`, `docs/ml/data-contracts.md`), and covered by unit tests (`concierge-client.test.mjs`, `concierge-rag.test.mjs`, `concierge-web-fallback.test.mjs`, `concierge.test.mjs`).
+
+---
+
+## 5b. Production ML & RAG Upgrades (`db6d0be` – `c463122`)
+
+Following the initial exam snapshot, four production ML, RAG, and data-governance upgrades were synced from `motkarta`:
+
+- **Multi-Signal Scorer `transparent-scorer-v1.2`** ([`lib/scoring.ts`](lib/scoring.ts), [`docs/ml/architecture.md`](docs/ml/architecture.md)): Fixed a `0–1` vs `0–100` evidence scale mismatch via `signalStrength()`, added deterministic multi-source curated weighting (`countCuratedSources()`, `isAdminOrUserCurated()`), and added an outer-suburb relevance adjustment (`-18`) for uncurated OSM baseline nodes outside central Stockholm while preserving full scores for curated suburban gems (*450 Gradi*, *800 Grader Kransen*, *Funky Chicken Food Truck*).
+- **Coordinate-Grounded Geography & Waterfront RAG** ([`lib/concierge/geography.ts`](lib/concierge/geography.ts), [`lib/concierge/retrieval.ts`](lib/concierge/retrieval.ts), [`docs/ml/concierge-rag.md`](docs/ml/concierge-rag.md)): Resolves 55+ Stockholm landmarks/stations/parks and any catalog venue as coordinate anchors (`"ölbar inom 500 m från Slussen"`, `"bar nära Drop Coffee"`), computes polyline distance to Stockholm's shoreline for `sjöutsikt` / `waterfront` queries, ranks geographic extremes (`nordligaste`, `sydligaste`, `mest centrala`) and compass quadrants, and prioritizes direct cuisine matches over indirect synonym aliases.
+- **Stockholms Stad Polygon & Outer-Ring Publication Gate** ([`motkarta/stockholm_boundary.py`](motkarta/stockholm_boundary.py), [`lib/stockholm-boundary-gate.ts`](lib/stockholm-boundary-gate.ts), [`lib/place-visibility.ts`](lib/place-visibility.ts)): Enforces a 22-vertex Stockholms stad polygon, a 17.5 km exurban distance cap, and outer-ring (`> 9 km`) corroboration across build-time enrichment, runtime visibility, and CI artifact validation.
+- **Resilient D1 Fallback & Curated Corpus Expansion**: Expanded live coverage to **3,301** published venues across **18** curated sources (adding Thatsup Stockholm, Stockholm City Break, and Visit Stockholm Open API CC BY 4.0) with Burgerdudes cuisine hygiene and a zero-`503` D1 heavy-join timeout fallback.
 
 ---
 

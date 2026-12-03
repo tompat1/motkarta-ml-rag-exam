@@ -52,7 +52,7 @@ still contain OSM contributor-activity bias and must not be presented as food qu
 - Output dimensions: quality, popularity, relevance, discovery, freshness and
   recommendation, plus verification and hidden-gem gate breakdowns
 - Used by: the Vite/Cloudflare application
-- Current scorer version: `transparent-scorer-v1.1`
+- Current scorer version: `transparent-scorer-v1.2`
 
 Recommendation formula:
 
@@ -67,10 +67,11 @@ Recommendation formula:
 This is the production authority for application scoring. A weight change is a
 ranking-policy change and follows the maintenance policy.
 
-`transparent-scorer-v1.1` keeps the formula and gates from v1, but normalizes
-partial evidence and engagement records at the scoring boundary. Missing numeric
-subfields are treated as absent evidence rather than allowed to produce `NaN`
-scores.
+`transparent-scorer-v1.2` keeps the 5-dimension formula and hidden-gem gates from v1.1 while fixing a scale mismatch and enforcing curated-first ranking:
+
+- Normalizes all `evidence.*` signals (`specialistGuide`, `independentEditorial`, etc.) to `0–100` via `signalStrength()` across `qualityScore()`, `discoveryScore()`, and `sourceConsensus()` so `0–1` and `0–100` inputs score identically.
+- Rewards distinct independent curated sources (`countCuratedSources()`, up to 4+ sources) and explicit admin/user curation (`isAdminOrUserCurated()`) in both `qualityScore()` and `relevanceScore()`.
+- Applies an uncurated outer-suburb relevance adjustment (`-18`) when a venue has zero curated sources, is not admin/user-curated, lies outside central Stockholm (`> 4.5 km` from Sergels Torg), and no specific suburb district filter is active. Curated suburban gems (e.g., *450 Gradi*, *800 Grader Kransen*, *Funky Chicken Food Truck*) are unaffected and receive full curated credit.
 
 The app-level ranking controls live in `src/app/place-ranking.ts`. They avoid
 personalization claims: `All recommendations` means the deterministic Motkarta

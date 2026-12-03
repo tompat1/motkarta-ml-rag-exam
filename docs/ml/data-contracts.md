@@ -346,6 +346,16 @@ Raw client venue corpora are rejected. No database/event migration is introduced
 RAG scope uses the shared locality policy and conservatively declines coordinate-
 only records; the importer’s broader fallback is not sufficient RAG scope evidence.
 
+The response carries an additive `abstentionReason` when `status` is
+`clarification` or `unavailable`. Controlled reasons distinguish an ambiguous
+query, no verified catalog match, insufficient field evidence, missing location,
+unsupported live-hours checks, requests outside Stockholm, excluded chains, the
+end of paginated results and catalog unavailability. Clients must use the reason
+to present a specific recovery step. They must not convert retrieval similarity
+or an LLM self-assessment into a user-facing confidence percentage. The response
+schema remains `concierge-response-v1`; the optional reason is backward-compatible
+and does not change retrieval, ranking or synthesis semantics.
+
 ## Catalog Source-Fact Enrichment Contract (2026-09-07)
 
 `execution/enrich_catalog.py` and `execution/apply_enrichment.py` govern catalog fact enrichment:
@@ -368,3 +378,29 @@ joined into quality evidence or hidden-gem eligibility counts. Display price
 symbols do not populate static scoring `priceLevel`. Scorer and model versions
 are unchanged. Rebuild any downstream fact index from the repaired catalog before
 activation; old document hashes are not evidence that removed defaults are true.
+
+## Thatsup Curated Source Policy (2026-11-23)
+
+**Thatsup Stockholm** (`id: "thatsup"`, `https://thatsup.se/stockholm/`) is an admitted curated source used to **discover places and verify fit**, while requiring **separate independent evidence for quality**.
+
+- **Why included**: Named editorial team, dated neighbourhood and cuisine guides, frequent coverage of new openings, and signed staff picks explaining why writers return to venues (e.g. [Thatsup staff favourites](https://thatsup.se/stockholm/article/thatsup-redaktionens-favoritkrogar-i-stockholm-som-alltid-levererar)).
+- **Commercial independence caveat**: Thatsup sells Premium packages to local businesses and markets strategic placements in its guides (`https://thatsup.se/about/annonsera`). Because individual paid placements cannot be reliably verified across all guides, a guide mention alone is too ambiguous to count as an independent endorsement.
+
+| Motkarta Signal | How Thatsup Is Used |
+| :--- | :--- |
+| **Relevans / Färskhet** | Use guides to spot candidates and gather leads on cuisine, atmosphere, and openings. Verify operational details directly with the venue. |
+| **Kvalitet / Evidence confidence** | Give a signed, specific editorial account limited weight. Require corroboration from a separate independent source or a Motkarta field visit before assigning high confidence. Exclude known paid/Premium placements from quality scoring. |
+| **Popularitet / Upptäckt** | Give guide order and repeat appearances **zero weight**. Count multiple Thatsup mentions as a single publisher, and let places with little media coverage qualify on their own evidence. |
+
+
+## Stockholms Stad Polygon, Outer-Ring Gate & Scorer v1.2 Contract (2026-12-02)
+
+- **Publication Boundary Gate (`motkarta/stockholm_boundary.py`, `lib/stockholm-boundary-gate.ts`, `lib/place-visibility.ts`, `scripts/validate-artifact.sh`)**:
+  - Replaces bounding-box + `"stockholm"` text short-circuiting with a 22-vertex **Stockholms stad polygon** (`point_in_stockholm_polygon` / `pointInStockholmPolygon`), an expanded exurban exclusion list (`älta`, `åkersberga`, `österskär`, `saltsjöbaden`, `gustavsberg`, `boo`, `orminge`, `handen`, `jordbro`, `tumba`, `västerhaninge`), and a hard **17.5 km** distance cap from Sergels Torg.
+  - Outside the Stockholms stad polygon: only venues `<= 17.5 km` with explicit curated corroboration are published (preserving curated metro gems like *450 Gradi*, *Funky Chicken Food Truck*, *Ulriksdals Wärdshus*, and *The Bishops Arms Sundbyberg* while blocking uncurated exurban outliers).
+  - Outer Stockholms stad (`> 9.0 km`): requires curated corroboration or a structured OSM profile (`sourceFacts` + non-empty `cuisine`).
+- **Scoring & Evidence Normalization (`transparent-scorer-v1.2`, `lib/scoring.ts`)**:
+  - Normalizes all `evidence.*` fields (`0–1` and `0–100`) uniformly via `signalStrength()`, rewards distinct independent curated sources (`countCuratedSources()`) and explicit admin/user curation (`isAdminOrUserCurated()`), and applies a `-18` relevance adjustment to uncurated outer-suburb baseline OSM nodes when no specific suburb is requested.
+- **Geographic Concierge Contract (`lib/concierge/contracts.ts`, `lib/concierge/geography.ts`)**:
+  - `RankedCandidate` carries an optional `geoSummary?: string` (rendered into `ConciergeCard.whyItMatches` alongside `distanceKm`) without breaking `concierge-response-v1`.
+- **Curated Corpus Scale**: **3,301** published Stockholm venues across **18** verified curated sources (including Thatsup Stockholm, Stockholm City Break, and Visit Stockholm Open API CC BY 4.0) with Burgerdudes cuisine hygiene (`scripts/enrich_curated_sources.py`).

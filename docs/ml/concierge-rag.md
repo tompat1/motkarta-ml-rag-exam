@@ -131,6 +131,14 @@ model/prompt versions, actual retrieval/synthesis modes and minimized diagnostic
 Legacy `answer`, `recommendedPlaces`, `source`, `totalSearchSpace` and
 `structuredFilters` remain. `partial` is reserved by the schema; v1 uses
 `ok`, `clarification` or `unavailable` and never labels a partial match as exact.
+Clarification and unavailable responses also carry a controlled
+`abstentionReason`. The client distinguishes an ambiguous query from an understood
+query with no verified match, insufficient evidence for requested details,
+missing location, unsupported live-hours checks, scope/policy exclusions, no more
+results and catalog failure. Each state names the limitation and a concrete
+recovery. Only no-match and insufficient-evidence states may start the filtered
+external-search fallback; missing context and unsupported requests do not.
+No user-facing phrase claims a calibrated answer-confidence percentage.
 The legacy filter extractor remains a compatibility field; `parseIntent` is the
 constraint authority and preserves negation that the legacy summary cannot express.
 
@@ -335,7 +343,7 @@ Motkarta assesses and maintains its Concierge RAG service against the industry-s
 
 - **Clean & Semantic Chunking**: 1 chunk = 1 venue document with structured key-value lines (`name: ...`, `kind: ...`, `area: ...`, `cuisine: ...`, `tags: ...`).
 - **Hybrid Search**: Fuses dense vectors from Cloudflare Vectorize (`@cf/baai/bge-m3`) with keyword matching using Reciprocal Rank Fusion ($k=60$).
-- **Re-ranking Layer**: Combines RRF relevance with Motkarta's transparent multi-signal recommendation score (`transparent-scorer-v1.1`), ensuring exact venue names always precede semantic distractors.
+- **Re-ranking Layer**: Combines RRF relevance with Motkarta's transparent multi-signal recommendation score (`transparent-scorer-v1.2`), ensuring exact venue names and direct cuisine matches always precede indirect semantic distractors.
 - **Strict Access Control & Partitioning**: Vectorize metadata filtering (`corpusVersion`, `eligible`) coupled with live catalog hydration and SHA-256 document hash checks.
 - **Query Transformation & Multi-Turn Memory**: `parseIntent` scopes negation (`utan`, `not`), expands cuisine aliases, detects area nicknames (e.g. *Söder*, *Zinken*, *Kransen*), and retains the last 10 conversation turns with millisecond timestamps.
 - **Verifiable Citations**: Clickable source cards linking directly to audited open data sources.
@@ -358,3 +366,18 @@ To guarantee zero-hallucination and evidence compliance:
 - **Specialty Coffee Grounding**: Terms such as `specialkaffe`, `specialty coffee`, and `roastery` match against curated specialty eligibility criteria across all districts (e.g. returning *Solkant* and *Pascal* in Vasastan).
 - **Pagination Deduplication**: Assistant messages track recommended venue names in `excludedPlaceNames`, ensuring subsequent turns (`visa fler`, `fler förslag`) yield new verified options with zero overlap.
 
+
+---
+
+## Coordinate-Grounded Geography, Waterfront & Resilience Updates (2026-12-02)
+
+### 1. Stockholm Landmark, Venue Proximity, Shoreline & Compass Retrieval (`lib/concierge/geography.ts`)
+- **Landmark & Station Proximity**: Resolves 55+ Stockholm transit hubs, squares, museums, parks, and streets (`T-Centralen`, `Slussen`, `Odenplan`, `Mariatorget`, `Stureplan`, `Fotografiska`, `Dramaten`, `Skansen`, `Globen`, `Kungsträdgården`, `Humlegården`, etc.) without requiring browser GPS. Supports explicit radii (`inom 500 m från Slussen`, `within 1.5 km of T-Centralen`, `gångavstånd` = `0.8 km`, default `1.2 km` with `2.5 km` sparse fallback) and crosses district boundaries naturally.
+- **Catalog-Venue Proximity**: Queries such as `"bar nära Drop Coffee"` resolve the anchor venue's coordinates from the live catalog, exclude the anchor itself, sort matching neighbors by Haversine distance, and attach `distanceKm` + `geoSummary` (e.g., `55 m från Drop Coffee Roasters`) to each card.
+- **Waterfront & Shoreline Proximity (`sjöutsikt` / `waterfront`)**: Combines explicit waterfront tags/quays (`Norr/Söder Mälarstrand`, `Strandvägen`, `Skeppsbron`, `Skeppsholmen`, `Fjäderholmarna`, `Stadsgårdshamnen`, `Hammarby Kaj`) with polyline distance (`distanceToStockholmShorelineKm <= 0.16 km`) across Mälaren, Saltsjön, Djurgårdsbrunnskanalen, Brunnsviken, Hammarby Sjö, and Årstaviken.
+- **Geographic Extremes & Compass Quadrants**: Deterministically ranks `nordligaste`/`northernmost`, `sydligaste`/`southernmost`, `östligaste`/`easternmost`, `västligaste`/`westernmost`, `mest centrala`/`most central` (distance to Sergels Torg `59.3326, 18.0649`), and compass quadrants (`norra/södra/östra/västra Stockholm`).
+- **Direct-Cuisine Tiebreaking**: Exact `cuisine`/tag matches (`czech`, `burger`, etc.) rank strictly ahead of indirect synonym/alias matches before multi-signal score tiebreaking.
+
+### 2. Resilient D1 Fallback & Live Progress UX
+- **Zero-503 Heavy-Join Fallback (`functions/api/concierge.ts`)**: Normal requests load from `loadPlacesFromD1(env.DB)`. If the heavy 5-table D1 join times out on a cold start, the handler verifies publication visibility via the lightweight `loadUnpublishedPlaces(env.DB)` query and falls back cleanly to the bundled `ASSETS` snapshot (`/data/places.json`) filtered by the D1 blocked list—never resurrecting closed/chain venues and only returning `503` if D1 itself is unreachable.
+- **Progressive Status Indicator (`src/components/ConciergeProgressIndicator.tsx`, `src/app/concierge-progress.ts`)**: Surfaces localized RAG phases (`Tolkar din fråga...` / `Resolving query...` → `Söker i Stockholms oberoende katalog...` → `Skriver ditt svar...`), an expandable step trail, and a Stop/Cancel control backed by `AbortController`.

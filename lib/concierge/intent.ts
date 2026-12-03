@@ -1,10 +1,17 @@
 import { CUISINE_ALIASES, extractStructuredFilters } from './filters.ts';
 import { dishExclusionTerms, dishIntentMatchers } from './cuisine-dishes.ts';
 import { includesPhrase, normalize } from './facts.ts';
+import {
+  findLandmarkAnchor,
+  hasProximityCue,
+  parseGeoExtreme,
+  parseGeoQuadrant,
+  parseGeoRadiusKm,
+} from './geography.ts';
 import type { QueryContext } from './contracts.ts';
 import policy from './policy.json' with { type: 'json' };
 
-const STOP = new Set(normalize('and the for with from some best good great find where what want like near place places spot spots food eat get have looking a an in on of to me i och den det ett att som har kan ska med bra för nära mig dig sin sina vara eller alla bästa hitta var deras här där ställe ställen ställena stället restaurang restauranger restaurangen restaurangerna krog krogar krogen krogarna kafe kafeer kafeet café cafe cafes cafeet bageri bagerier bageriet bagerierna bar barer baren barerna pub pubar puben pubarna konditori konditoriet fiket fikastället fikaställena mat äta vill på en i is please show recommend something tips rekommendationer stan staden stad town city och and or eller ge fler mer visa andra annat nagra nagot more other give next suggestions forslag då ju väl nu jag kan var').split(' '));
+const STOP = new Set(normalize('and the for with from some best good great find where what want like near place places spot spots food eat get have looking a an in on of to me i och den det ett att som har ha fa få garna gärna skulle kunna finns nagon någon kan ska med bra för nära mig dig sin sina vara eller alla bästa hitta var deras här där ställe ställen ställena stället restaurang restauranger restaurangen restaurangerna krog krogar krogen krogarna kafe kafeer kafeet café cafe cafes cafeet bageri bagerier bageriet bagerierna bar barer baren barerna pub pubar puben pubarna konditori konditoriet fiket fikastället fikaställena mat äta vill på en i is please show recommend something tips rekommendationer stan staden stad town city och and or eller ge fler mer visa andra annat nagra nagot more other give next suggestions forslag då ju väl nu jag vid till hos om fran från av').split(' '));
 const DESCRIPTORS = new Set(normalize('family owned run familjeägd familjeägt handmade handgjorda handgjord independent local authentic artisan hantverks cozy cosy quiet dinner middag lunch breakfast frukost cheap affordable budget billigt prisvärt filter hidden gem gems dold dolda pärla pärlor pärlan mysigt mysig intimate lugnt unwind romantiskt romantic avkopplande charmigt').split(' '));
 const normalizedAliases = new Map(Object.entries(CUISINE_ALIASES).map(([key, values]) => [normalize(key), values.map(normalize)]));
 const normalizedCuisineTerms = new Set([...normalizedAliases.entries()].flatMap(([key, values]) => [key, ...values]));
@@ -103,7 +110,17 @@ function parseSingleIntent(query: string, context: QueryContext = {}) {
   const cafe = /\b(cafe|cafeet|kafe|kafeet|fik|fika|fiket|kaffebar|konditori|konditoriet|kaffestalle|kaffestallen)\b/i.test(normPositive);
   const dinner = /\b(dinner|middag|kvallsmat|restaurant|restaurang|restaurangen|restauranger|restaurangerna|krog|krogen|krogar|krogarna|bistro|bistron|brasserie|trattoria|trattorian)\b/i.test(normPositive);
   const atmosphere = /\b(cozy|cosy|mysigt|mysig|unwind|quiet|lugnt|intimate|romantiskt|romantic|avkopplande)\b/.test(normalized);
-  const near = /\b(near me|nearby|nara mig|narmaste|close to me)\b/.test(normalized);
+  const waterfront = /\b(sjoutsikt|havsutsikt|vattenutsikt|vattnet|vid vattnet|waterfront|sea view|water view|lake view|by the water|brygga|bryggan|kaj|kajen|sjokrog|skargard|skargarden|utsikt over vattnet)\b/i.test(normPositive);
+  const proximityCue = hasProximityCue(positive);
+  const rawGeoAnchor = findLandmarkAnchor(positive);
+  // Only activate landmark anchor when user expressed proximity ("nära Odenplan", "vid Slussen", "within 500m of...")
+  // OR when the landmark is not already a district alias (e.g. "Fotografiska", "Dramaten", "Skansen", "Globen", "Stadshuset").
+  const geoAnchor = rawGeoAnchor && (proximityCue || !rawArea) ? rawGeoAnchor : null;
+  const effectiveArea = geoAnchor && proximityCue ? undefined : area;
+  const geoRadiusKm = parseGeoRadiusKm(positive);
+  const geoExtreme = parseGeoExtreme(positive);
+  const geoQuadrant = !effectiveArea && !geoAnchor ? parseGeoQuadrant(positive) : null;
+  const near = /\b(near me|nearby|nara mig|narmaste|close to me)\b/.test(normalized) && !geoAnchor && !geoExtreme;
   const openNow = /\b(open now|oppet nu|open tonight|oppet ikvall)\b/.test(normalized);
   const exclusions = negative.flatMap((value) => dishExclusionTerms(value));
   const cuisineKinds = filters.cuisines.filter((c) => !['coffee', 'bakery'].includes(c));
@@ -119,19 +136,31 @@ function parseSingleIntent(query: string, context: QueryContext = {}) {
   ]);
   const isPriceOrCurrencyNumber = (token: string) => /^\d+$/.test(token) && (
     (explicitPrice !== null && token === explicitPrice[1]) ||
-    new RegExp(`\\b${token}\\s*(?:kr|sek|kronor)\\b`, 'i').test(positive)
+    new RegExp(`\\b${token}\\s*(?:kr|sek|kronor|m|meter|meters|km|kilometer|kilometers)\\b`, 'i').test(positive)
   );
+  const waterfrontTokens = new Set([
+    'sjoutsikt', 'havsutsikt', 'vattenutsikt', 'vattnet', 'waterfront', 'sea', 'view', 'water', 'lake',
+    'brygga', 'bryggan', 'kaj', 'kajen', 'sjokrog', 'skargard', 'skargarden', 'utsikt', 'over',
+  ]);
+  const geoTokens = new Set([
+    ...(geoAnchor ? geoAnchor.matchedAliases : []),
+    ...(proximityCue ? ['nara', 'vid', 'intill', 'bredvid', 'runt', 'kring', 'narheten', 'gangavstand', 'promenadavstand', 'near', 'close', 'next', 'around', 'by', 'walking', 'distance', 'within', 'inom', 'meter', 'meters', 'km', 'kilometer', 'kilometers', 'from', 'fran'] : []),
+    ...(geoExtreme ? ['nordligaste', 'nordligast', 'sydligaste', 'sydligast', 'ostligaste', 'ostligast', 'vastligaste', 'vastligast', 'langst', 'norrut', 'soderut', 'osterut', 'vasterut', 'northernmost', 'southernmost', 'easternmost', 'westernmost', 'furthest', 'farthest', 'north', 'south', 'east', 'west', 'mest', 'centrala', 'central', 'mitt', 'most', 'closest', 'center', 'centrum', 'narmast'] : []),
+    ...(geoQuadrant ? ['norra', 'sodra', 'ostra', 'vastra', 'north', 'south', 'east', 'west', 'northern', 'southern', 'eastern', 'western', 'stockholm'] : []),
+  ]);
   const terms = queryTerms(positive).filter((token) =>
     !localityTokens.has(token) &&
+    !(waterfront && waterfrontTokens.has(token)) &&
+    !geoTokens.has(token) &&
     !isPriceOrCurrencyNumber(token) &&
     !['under', 'below', 'less', 'than', 'max', 'hogst', 'sek', 'kr', 'kronor'].includes(token)
   );
   return {
-    positive, filters, priceMax, area, isDistrictQuery: Boolean(area), outsideStockholm, excludedBrandRequested,
+    positive, filters, priceMax, area: effectiveArea, isDistrictQuery: Boolean(effectiveArea), outsideStockholm, excludedBrandRequested,
     dishes: [...new Set(dishes)], bar, cocktail, wineBar, pub, cafe, specialty, bakery, dinner,
-    atmosphere, near, openNow, exclusions, cuisineKinds, terms,
+    atmosphere, waterfront, geoAnchor, geoRadiusKm, geoExtreme, geoQuadrant, near, openNow, exclusions, cuisineKinds, terms,
     hiddenGem: /\b(hidden gems?|dolda parlor|dold parla)\b/.test(normalized),
-    language: context.language ?? (/\b(och|jag|nara|mig|basta|hitta|kaffe|middag|pa|oppet|polska|mysig|mysigt|vinbar|vinbaren|baren|barer|barerna|krog|krogen|krogar|krogarna|restaurang|restaurangen|restauranger|bageri|bageriet|bagerier|fik|fika|fiket|stalle|stallen|har|finns|bra|god|goda|ol|olhall|puben|pubar)\b/.test(normalized) ? 'sv' : 'en'),
+    language: context.language ?? (/\b(och|jag|nara|mig|basta|hitta|kaffe|middag|pa|oppet|polska|mysig|mysigt|vinbar|vinbaren|baren|barer|barerna|krog|krogen|krogar|krogarna|restaurang|restaurangen|restauranger|bageri|bageriet|bagerier|fik|fika|fiket|stalle|stallen|har|finns|bra|god|goda|ol|olhall|puben|pubar|sjoutsikt|havsutsikt|vattenutsikt|vattnet|brygga|bryggan|kajen|nordligaste|sydligaste|ostligaste|vastligaste|gangavstand|promenadavstand|inom)\b/.test(normalized) ? 'sv' : 'en'),
   };
 }
 export function parseIntent(query: string, context: QueryContext = {}) {
@@ -145,7 +174,7 @@ export function parseIntent(query: string, context: QueryContext = {}) {
   let prevTopicIntent: ReturnType<typeof parseSingleIntent> | undefined;
   for (let i = userMessages.length - 1; i >= 0; i--) {
     const candidate = parseSingleIntent(userMessages[i].content, { language: base.language });
-    if (candidate.cuisineKinds.length > 0 || candidate.dishes.length > 0 || candidate.specialty || candidate.bakery || candidate.dinner || candidate.bar || candidate.cafe) {
+    if (candidate.cuisineKinds.length > 0 || candidate.dishes.length > 0 || candidate.specialty || candidate.bakery || candidate.dinner || candidate.bar || candidate.cafe || candidate.waterfront) {
       prevTopicIntent = candidate;
       break;
     }
@@ -181,6 +210,11 @@ export function parseIntent(query: string, context: QueryContext = {}) {
         bakery: base.bakery || prevTopicIntent.bakery,
         dinner: base.dinner || prevTopicIntent.dinner,
         atmosphere: base.atmosphere || prevTopicIntent.atmosphere,
+        waterfront: base.waterfront || prevTopicIntent.waterfront,
+        geoAnchor: base.geoAnchor ?? prevTopicIntent.geoAnchor,
+        geoRadiusKm: base.geoRadiusKm ?? prevTopicIntent.geoRadiusKm,
+        geoExtreme: base.geoExtreme ?? prevTopicIntent.geoExtreme,
+        geoQuadrant: base.geoQuadrant ?? prevTopicIntent.geoQuadrant,
         hiddenGem: base.hiddenGem || prevTopicIntent.hiddenGem,
         priceMax: base.priceMax ?? prevTopicIntent.priceMax,
         filters: { ...prevTopicIntent.filters, ...base.filters },
@@ -210,6 +244,11 @@ export function parseIntent(query: string, context: QueryContext = {}) {
         bakery: prevTopicIntent.bakery,
         dinner: base.dinner || prevTopicIntent.dinner,
         atmosphere: base.atmosphere || prevTopicIntent.atmosphere,
+        waterfront: base.waterfront || prevTopicIntent.waterfront,
+        geoAnchor: base.geoAnchor ?? prevTopicIntent.geoAnchor,
+        geoRadiusKm: base.geoRadiusKm ?? prevTopicIntent.geoRadiusKm,
+        geoExtreme: base.geoExtreme ?? prevTopicIntent.geoExtreme,
+        geoQuadrant: base.geoQuadrant ?? prevTopicIntent.geoQuadrant,
         hiddenGem: base.hiddenGem || prevTopicIntent.hiddenGem,
         priceMax: base.priceMax ?? prevTopicIntent.priceMax,
         filters: { ...prevTopicIntent.filters, ...base.filters },

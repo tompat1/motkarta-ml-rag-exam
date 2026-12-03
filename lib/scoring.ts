@@ -299,10 +299,10 @@ export function logarithmicCountScore(count: number, highWatermark: number) {
 function sourceConsensus(evidence: EvidenceSignals | Partial<EvidenceSignals> | undefined) {
   const normalized = normalizeEvidence(evidence);
   const sourceCount =
-    normalized.specialistGuide +
-    normalized.independentEditorial +
-    normalized.verifiedUserRating +
-    normalized.credibleReviewers;
+    signalStrength(normalized.specialistGuide) / 100 +
+    signalStrength(normalized.independentEditorial) / 100 +
+    signalStrength(normalized.verifiedUserRating) / 100 +
+    signalStrength(normalized.credibleReviewers) / 100;
 
   return clamp((sourceCount / 4) * 100 * confidenceWeight[normalized.confidence]);
 }
@@ -310,6 +310,99 @@ function sourceConsensus(evidence: EvidenceSignals | Partial<EvidenceSignals> | 
 function signalStrength(value: number | undefined) {
   const raw = finiteNumber(value);
   return clamp(raw <= 1 ? raw * 100 : raw);
+}
+
+const CURATED_SOURCE_GROUPS: ReadonlyArray<readonly [string, readonly string[]]> = [
+  ["michelin", ["michelin", "guide michelin"]],
+  ["white_guide", ["white guide", "white guide nordic"]],
+  ["anders_husa", ["anders husa", "world's 50 best discovery"]],
+  ["top_pizza", ["50 top pizza", "gambero rosso"]],
+  ["burgerdudes", ["burgerdudes"]],
+  ["dn", ["dn", "dagens nyheter", "dn krogkommissionen"]],
+  ["svd", ["svd", "svenska dagbladet", "svd krogguiden"]],
+  ["allt_om_mat", ["allt om mat"]],
+  ["vagabond", ["vagabond"]],
+  ["stora_restaurangpriset", ["stora restaurangpriset", "svenska gastronomipriset"]],
+  ["sveriges_basta", ["sveriges bästa", "sveriges basta"]],
+  ["spotted_by_locals", ["spotted by locals"]],
+  ["visit_stockholm", ["visit stockholm"]],
+  ["thatsup", ["thatsup", "thatsup stockholm"]],
+  ["stockholm_city_break", ["stockholm city break"]],
+  ["star_wine_list", ["star wine list"]],
+];
+
+const CENTRAL_STOCKHOLM_AREAS = new Set([
+  "södermalm",
+  "sodermalm",
+  "norrmalm",
+  "östermalm",
+  "ostermalm",
+  "vasastan",
+  "kungsholmen",
+  "gamla stan",
+  "djurgården",
+  "djurgarden",
+  "norra djurgården",
+  "norra djurgarden",
+  "gärdet",
+  "gardet",
+  "skeppsholmen",
+  "riddarholmen",
+  "central stockholm",
+  "city",
+]);
+
+export function countCuratedSources(place: PlaceInput): number {
+  const matched = new Set<string>();
+  const lowerTags = (place.tags ?? []).map((t) => t.toLowerCase().trim());
+  const sourceFacts = ((place as { sourceFacts?: Array<{ source?: string }> }).sourceFacts ?? [])
+    .map((f) => (f?.source ?? "").toLowerCase().trim())
+    .filter(Boolean);
+  const metaText = `${place.sourceName ?? ""} ${place.evidenceLabel ?? ""}`.toLowerCase();
+
+  for (const [groupKey, aliases] of CURATED_SOURCE_GROUPS) {
+    if (
+      lowerTags.some((t) => aliases.includes(t)) ||
+      sourceFacts.some((s) => aliases.some((a) => s.includes(a))) ||
+      aliases.some((a) => a.length >= 4 && metaText.includes(a))
+    ) {
+      matched.add(groupKey);
+    }
+  }
+
+  if (place.specialty?.specialtyVerified) {
+    matched.add("specialty_coffee");
+  }
+  if (matched.size === 0 && lowerTags.includes("curated")) {
+    matched.add("curated_editorial");
+  }
+  return matched.size;
+}
+
+export function isAdminOrUserCurated(place: PlaceInput): boolean {
+  const lowerTags = (place.tags ?? []).map((t) => t.toLowerCase().trim());
+  return (
+    place.lifecycleState === "featured" ||
+    place.lifecycleState === "verified" ||
+    place.validationLabel === "known_hidden_gem" ||
+    place.candidateSourceType === "admin_entry" ||
+    place.candidateSourceType === "user_submission" ||
+    lowerTags.includes("user approved")
+  );
+}
+
+export function isCentralStockholmPlace(place: PlaceInput): boolean {
+  const area = (place.area ?? "").toLowerCase().trim();
+  if (CENTRAL_STOCKHOLM_AREAS.has(area)) return true;
+  if (typeof place.latitude === "number" && typeof place.longitude === "number") {
+    const rad = Math.PI / 180;
+    const dLat = (place.latitude - 59.3326) * rad;
+    const dLon = (place.longitude - 18.0649) * rad;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(59.3326 * rad) * Math.cos(place.latitude * rad) * Math.sin(dLon / 2) ** 2;
+    const km = 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
+    return km <= 4.5;
+  }
+  return false;
 }
 
 export function independentEvidenceCount(place: PlaceInput) {
@@ -482,18 +575,28 @@ function specialtyConfidence(place: PlaceInput) {
 export function qualityScore(place: PlaceInput) {
   const evidence = normalizeEvidence(place.evidence);
   const base =
-    0.16 * evidence.specialistGuide +
-    0.14 * evidence.independentEditorial +
-    0.14 * evidence.verifiedUserRating +
-    0.1 * evidence.repeatVisits +
-    0.1 * evidence.recentReviews +
-    0.1 * evidence.credibleReviewers +
-    0.06 * evidence.inspectionStatus +
-    0.1 * evidence.verifiedAttributes +
-    0.1 * evidence.dataFreshness;
+    0.16 * signalStrength(evidence.specialistGuide) +
+    0.14 * signalStrength(evidence.independentEditorial) +
+    0.14 * signalStrength(evidence.verifiedUserRating) +
+    0.1 * signalStrength(evidence.repeatVisits) +
+    0.1 * signalStrength(evidence.recentReviews) +
+    0.1 * signalStrength(evidence.credibleReviewers) +
+    0.06 * signalStrength(evidence.inspectionStatus) +
+    0.1 * signalStrength(evidence.verifiedAttributes) +
+    0.1 * signalStrength(evidence.dataFreshness);
+
+  const curatedCount = countCuratedSources(place);
+  const adminOrUser = isAdminOrUserCurated(place);
+  const effectiveCurated = Math.max(curatedCount, adminOrUser ? 1 : 0);
+  const curatedBonus =
+    effectiveCurated >= 4 ? 42
+    : effectiveCurated === 3 ? 36
+    : effectiveCurated === 2 ? 28
+    : effectiveCurated === 1 ? 16
+    : 0;
 
   const specialtyBonus = place.kind === "Specialty coffee" ? specialtyConfidence(place) * 0.12 : 0;
-  return clamp(base + specialtyBonus);
+  return clamp(base + curatedBonus + specialtyBonus);
 }
 
 export function freshnessScore(place: PlaceInput) {
@@ -546,6 +649,22 @@ export function popularityScore(place: PlaceInput) {
 export function relevanceScore(place: PlaceInput, preferences: UserPreferences = {}) {
   let score = 50;
 
+  const curatedCount = countCuratedSources(place);
+  const adminOrUser = isAdminOrUserCurated(place);
+  const effectiveCurated = Math.max(curatedCount, adminOrUser ? 1 : 0);
+
+  if (effectiveCurated >= 3) {
+    score += 18;
+  } else if (effectiveCurated === 2) {
+    score += 14;
+  } else if (effectiveCurated === 1) {
+    score += 8;
+  } else if (!preferences.district && !isCentralStockholmPlace(place)) {
+    // Uncurated outer-suburb OSM baseline places rank below curated spots and central Stockholm
+    // unless explicitly requested by district, admin-marked, or user-curated.
+    score -= 18;
+  }
+
   if (preferences.kind) {
     score += place.kind === preferences.kind ? 22 : -12;
   }
@@ -581,7 +700,7 @@ export function discoveryScore(place: PlaceInput, quality: number) {
   const eng = normalizeEngagement(place.engagement);
 
   const evidence = normalizeEvidence(place.evidence);
-  const specialistConfidence = evidence.specialistGuide * 70 + specialtyConfidence(place) * 0.3;
+  const specialistConfidence = (signalStrength(evidence.specialistGuide) / 100) * 70 + specialtyConfidence(place) * 0.3;
   const localEngagement =
     bayesianRate(
       eng.mapMarkerClicks + eng.saves,

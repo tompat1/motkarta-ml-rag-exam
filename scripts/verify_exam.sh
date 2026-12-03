@@ -20,8 +20,8 @@ echo "==> 3/5 Re-executing all 4 exam Jupyter notebooks..."
 echo "==> 4/5 Running Python ML & RAG test suite..."
 .venv/bin/pytest -q tests_python/
 
-echo "==> 5/5 Running TypeScript Scoring & Hybrid RRF test suite..."
-node --test tests/scoring.test.mjs tests/concierge-hybrid-search.test.mjs
+echo "==> 5/5 Running TypeScript Scoring, Geography & Hybrid RRF test suite..."
+node --test tests/scoring.test.mjs tests/concierge-hybrid-search.test.mjs tests/concierge-geography.test.mjs
 
 echo ""
-echo "All figures (6), notebooks (4), Python tests (54), and Node RAG/scoring tests (13) verified and ready for examination."
+echo "All figures, notebooks (4), Python tests, and Node RAG/scoring/geography tests verified and ready for examination."

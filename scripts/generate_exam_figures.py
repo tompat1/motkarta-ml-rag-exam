@@ -413,13 +413,13 @@ def fig0_system_architecture() -> Path:
 
     # Stage 1: Ingestion & Data Quality Gates
     stage_box(32, 82, 316, 360, "1. INGESTION & DATA QUALITY GATES", BLUE)
-    node(48, 128, 284, 54, "OpenStreetMap & Curated Guides", ["White Guide, Michelin, Visit Stockholm"], BLUE)
+    node(48, 128, 284, 54, "OpenStreetMap & 18 Curated Sources", ["White Guide, Michelin, Visit Sthlm, Thatsup"], BLUE)
     node(48, 198, 284, 54, "Stockholm Municipal Signals", ["Food Control & Permit Records"], BLUE)
     node(48, 282, 284, 96, "Hard Exclusion & Boundary Gates", [
-        "• Stockholm municipality boundary",
-        "• Commercial chain exclusion",
+        "• 22-vertex Stockholms stad polygon gate",
+        "• Commercial chain & outer-ring exclusion",
         "• Closed / merged venue suppression",
-        "→ 3,140 published independent venues",
+        "→ 3,301 published independent venues",
     ], INK, "#F8FAFC")
 
     # Arrows inside Stage 1
@@ -430,7 +430,7 @@ def fig0_system_architecture() -> Path:
     stage_box(384, 82, 326, 360, "2. EDA, BASELINES & ML LAYER", GOLD)
     node(400, 128, 294, 54, "EDA & Feature Engineering", ["3,192 venues × 41 engineered features"], GOLD)
     node(400, 200, 294, 52, "Isolation Forest Anomaly Detection", ["Structural outliers & data-quality flags"], GOLD)
-    node(400, 270, 294, 56, "Transparent Multi-Signal Scoring", ["A/B baseline vs. popularity (+46% diversity)"], GOLD)
+    node(400, 270, 294, 56, "Multi-Signal Scorer (v1.2)", ["Curated weighting + outer-suburb adjustment"], GOLD)
     node(400, 344, 294, 56, "5-Fold Cross-Validated ML & LTR", ["HistGradientBoostingRegressor & OOF residuals"], GOLD)
 
     # Arrows inside Stage 2
@@ -442,8 +442,8 @@ def fig0_system_architecture() -> Path:
     stage_box(746, 82, 342, 360, "3. HYBRID VECTOR RAG (PRODUCTION)", EMERALD)
     node(762, 124, 310, 48, "Fact-Grounded Document Serializer", ["Deterministic venue facts & SHA-256 hashes"], EMERALD)
     node(762, 184, 310, 48, "Cloudflare Workers AI Embeddings", ["@cf/baai/bge-m3 (1,024-dim dense cosine)"], EMERALD)
-    node(762, 244, 310, 48, "Cloudflare Vectorize Index", ["3,134 / 3,134 verified indexed vectors"], EMERALD)
-    node(762, 304, 310, 56, "Hybrid Retrieval Fusion (RRF k=60)", ["Intent + Structured Filters + Vector + Lexical"], EMERALD)
+    node(762, 244, 310, 48, "Cloudflare Vectorize Index", ["3,134+ verified indexed vectors"], EMERALD)
+    node(762, 304, 310, 56, "Hybrid Retrieval Fusion (RRF k=60)", ["Intent + Geo/Waterfront + Vector + Lexical"], EMERALD)
     node(762, 372, 310, 56, "Constrained LLM Synthesis", ["Gemma-4-26b-a4b-it / Verified Template (0 hall.)"], ACCENT, "#FEF2F2")
 
     # Arrows inside Stage 3

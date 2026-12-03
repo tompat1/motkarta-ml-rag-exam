@@ -24,7 +24,7 @@ bash scripts/verify_exam.sh
 <summary>Or run each step individually (click to expand)</summary>
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt && python3 scripts/generate_exam_figures.py && python3 scripts/build_and_execute_notebooks.py && pytest -q tests_python/ && node --test tests/scoring.test.mjs tests/concierge-hybrid-search.test.mjs
+python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt && python3 scripts/generate_exam_figures.py && python3 scripts/build_and_execute_notebooks.py && pytest -q tests_python/ && node --test tests/scoring.test.mjs tests/concierge-hybrid-search.test.mjs tests/concierge-geography.test.mjs
 ```
 
 Shortcuts in `package.json`: `npm run verify`, `npm run figures`, `npm run notebooks`, `npm run test:python`, and `npm run test:rag`.

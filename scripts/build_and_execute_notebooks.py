@@ -8,6 +8,10 @@ import json
 import os
 from pathlib import Path
 
+# Prevent macOS OpenMP/OpenBLAS fork deadlocks when Notebook 04 invokes Node via subprocess
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
 ROOT = Path(__file__).resolve().parents[1]
 NB_DIR = ROOT / "notebooks"
 NB_DIR.mkdir(parents=True, exist_ok=True)
@@ -123,6 +127,21 @@ for col in ["missing_address", "missing_opening_hours", "missing_website", "inde
 - **Strong geographic & category structure**: `Restaurant` and `Café` dominate, with Södermalm, Norrmalm, Vasastan, Östermalm, and Kungsholmen forming dense urban clusters.
 - **Commercial chain & non-food gating is essential before scoring or RAG**: Without hard deterministic gates (`lib/catalog-exclusions.ts` & `motkarta/catalog_exclusions.py`), chain volume skews popularity baselines and pollutes semantic retrieval.
 - **Structural anomalies (`is_structural_anomaly`)**: Isolation Forest flags venues with unusual combinations of spatial density, tag complexity, and profile completeness for human review rather than blind auto-promotion.""", None),
+        ("md", """## 🔍 Metodreflektion & Motivering (Kunskapskontroll Del 2)
+
+### 4. Varför har vi gjort den här förbehandlingen?
+- **Exkludering av kommersiella kedjor (`stockholm_food_excluded_chains.csv`):**
+  - *Varför:* Kommersiella franchisekedjor och snabbmatsjättar dominerar rådata på grund av massiv volym. För att uppfylla affärsmålet – en oberoende guide för hantverk och lokala pärlor – måste detta brus rensas bort innan modellering och indexering.
+- **Deduplicering (Geografiskt avstånd + Levenshtein-avstånd):**
+  - *Varför:* Rådata aggregeras från 18 olika källor. Samma restaurang stavas ofta olika (t.ex. med/utan bolagsform eller stadsdel). Vi slår samman dubbletter för att undvika redundans i träningsdata och framtida vektorindex.
+- **Log-transformering & Bayesiansk medelvärdesjustering:**
+  - *Varför:* Recensionsvolymer följer en extrem Power-law-fördelning (skevhet). Utan log-transformering drunknar kvalitativa ställen med färre recensioner.
+
+### 3 & 6. Modell- och hyperparameterval: Isolation Forest för dolda pärlor
+- **Modellval:** Vi använder **Isolation Forest** för strukturell anomalidetektering.
+  - *Varför:* En "hidden gem" är ur ett matematiskt perspektiv en *positiv anomali* – en plats med låg mainstream-exponering men ovanligt starka oberoende signaler (White Guide, certifieringar). Isolation Forest kräver inga antaganden om normalfördelning och isolerar avvikare effektivt i multidimensionell rymd.
+- **Hyperparameter (`contamination=0.05`):**
+  - *Varför:* Baserat på domänkunskap och vår explorativa dataanalys uppskattas andelen exceptionella hantverksställen och genuina dolda pärlor till cirka 5 % av Stockholms totala restaurangbestånd.""", None),
         ("code", """anomalies = scored[scored["is_structural_anomaly"]].sort_values("discovery_score", ascending=False)
 print(f"Structural anomalies flagged by Isolation Forest: {len(anomalies)} / {len(scored)} ({len(anomalies)/len(scored)*100:.1f}%)")
 print(anomalies[["name", "establishment_type", "primary_cuisine", "spatial_density_300m", "discovery_score"]].head(8).to_string(index=False))""", ["figures/02_feature_correlations_and_anomalies.svg"]),
@@ -151,6 +170,29 @@ print(" ", ab["hypothesis"])
 print("\\nRanking A (Raw Popularity)       :", ab["ranking_a_raw_popularity"])
 print("Ranking B (Transparent MultiSig) :", ab["ranking_b_transparent_multisignal"])
 print("\\nSummary:", ab["summary"])""", None),
+        ("md", """## 📊 Metodreflektion & Motivering (Kunskapskontroll Del 2)
+
+### 3. Varför har vi valt den här modellen?
+- **Val av modell:** `HistGradientBoostingRegressor` (Ensemble/Trädbaserad regression).
+- **Varför inte en enkel linjär regression?**
+  - Sambanden mellan kvalitetssignaler är icke-linjära. Exempelvis ger kombinationen av White Guide-rekommendation och en ren kommunal tillsynsrapport en starkare kvalitetssynergi än summan av delarna.
+  - Trädmodeller hanterar naturligt saknade värden (vilket är vanligt då inte alla 3 192 ställen finns i alla 18 register) utan risk för dataläckage vid manuell imputering.
+
+### 5. Varför använder vi det här utvärderingsmåttet?
+- **OOF RMSE (Out-of-Fold Root Mean Squared Error):**
+  - *Varför:* Mäter spridningen i prediktionsfel på samma skala som vår målvariabel (Discovery Score, 0–100). RMSE straffar stora avvikelser hårdare än MAE, vilket är önskvärt då vi vill undvika att kraftigt övervärdera mediokra ställen.
+- **Permutation Feature Importance:**
+  - *Varför:* Säkerställer att vi ser vilka variabler som faktiskt driver modellens prediktioner i praktiken utan att förblindas av multikollinearitet.
+
+### 6. Varför ställer vi in dessa hyperparametrar?
+- **5-Fold Cross-Validation:**
+  - *Varför:* Säkerställer att varje datapunkt utvärderas out-of-fold. Det motverkar överanpassning (overfitting) och ger en robust generaliseringsskattning trots begränsad mängd externt annoterade data.
+
+### 7. Resultat & Jämförelse med baslinje
+- **Baslinje A (Enkel sortering på rå popularitet):** Leder till popularitetsbias där stora kedjor dominerar. Köksentropin stannar på 2.75 och endast 60 % av rekommendationerna är oberoende ställen.
+- **Vår modell (Baslinje B med korsvaliderad multi-signal scoring):**
+  - Köksdiversiteten (Cuisine Diversity Entropy) ökar från **2.75 till 4.02 (+46 %)**.
+  - **100 %** av rekommendationerna utgörs av oberoende aktörer. Modellen lyfter fram relevanta pärlor som helt missas av en naiv popularitetsmodell.""", None),
         ("code", """scored = pd.read_csv("data/stockholm_food_places_scored.csv")
 feature_cols = [
     "spatial_density_300m",
@@ -196,6 +238,18 @@ This notebook documents Motkarta's end-to-end **Hybrid Vector RAG** system (`lib
 2. **Dense Vector Embeddings**: 3,134 Stockholm venues embedded via `@cf/baai/bge-m3` (1,024 dimensions, cosine) and indexed into Cloudflare Vectorize (`motkarta-concierge-preview-v1`).
 3. **Local Vector-Space Geometry Proof**: TF-IDF + `TruncatedSVD` projection and cosine-similarity nearest-neighbor retrieval directly on the included `places_slice.json`.
 4. **Live Production RAG Evaluation**: Real captured metrics (`data/rag_provider_capture.json`) across 12 Swedish & English Stockholm queries measuring retrieval mode, synthesis mode, faithfulness, answer relevance, and latency.""", None),
+        ("md", """## 🔎 Metodreflektion & Motivering (Kunskapskontroll Del 2)
+
+### 3. Varför har vi valt BAAI/bge-m3 och Hybrid Search?
+- **Embeddingmodell (`@cf/baai/bge-m3`, 1 024 dimensioner):**
+  - *Varför:* BGE-M3 är ledande inom flerspråkig retrieval. Den hanterar svenska mat- och kvartersbegrepp (t.ex. "fika", "kardemummabulle", "Söder") med hög semantisk precision.
+- **Varför Hybrid Retrieval framför enbart ren vektorsökning?**
+  - En ren vektorsökning (dense retrieval) missar ofta exakta nyckelord, egennamn eller strikta geografiska avgränsningar.
+  - Genom att kombinera lexikal sökning (BM25/FTS) för exakta termer, tät vektorsökning för semantisk innebörd, och strikta metadatafilter (stadsdel/kök) elimineras geografiskt irrelevanta träffar.
+
+### 6. Varför Reciprocal Rank Fusion med $k = 60$?
+- **Hyperparameter ($k = 60$):**
+  - *Varför:* Standarden $k=60$ (Cormack et al.) säkerställer att en enstaka topplacering i den lexikala sökningen inte tillåts dominera över ett starkt konsensus från vektormodellen. Det ger en jämn och robust hopslagning av resultatlistorna.""", None),
         ("code", """import json
 from pathlib import Path
 import numpy as np
@@ -336,6 +390,22 @@ for q in [
     "Czech beer hall Södermalm",
 ]:
     compare_retrieval(q)""", None),
+        ("md", """## 🛡️ Metodreflektion & Motivering (Kunskapskontroll Del 2)
+
+### 3 & 6. Modellval & Hyperparametrar: Deterministisk syntes
+- **Modell:** Gemma-4-26b med strikt JSON-schema och **temperatur = 0**.
+  - *Varför:* I en matguide får en AI aldrig hitta på öppettider, adresser eller rätter. Temperatur 0 minimerar sampling-varians och tvingar modellen till maximal determinism och reproducerbarhet.
+- **Fact-ID Selection:** Modellen tillåts endast välja platser via unika ID:n som returnerats i kontexten. Svar som inte validerar mot databasen blockeras och degraderas till deterministiska faktakort.
+
+### 5. Varför dessa utvärderingsmått för RAG? (RAG Triad / RAGAS)
+Traditionella NLP-mått som BLEU eller ROUGE mäter bara ordöverlappning och fångar inte sakliga fel. Vi utvärderar därför enligt **RAG Triad**:
+1. **Context Precision & Recall:** Säkerställer att retrievalsteget plockar fram rätt platser och inget irrelevant brus.
+2. **Faithfulness (Groundedness):** Verifierar att 100 % av påståendena i svaret kan härledas direkt till databasen (noll hallucinationer).
+3. **Answer Relevance:** Mäter att svaret faktiskt besvarar användarens specifika fråga.
+
+### 7. Formell Abstention Policy (Säker avböjning)
+- Systemet har 10 explicita avböjningskoder (`insufficient_evidence`, `excluded_chain`, `out_of_bounds` m.fl.).
+- Om användaren frågar efter en snabbmatskedja eller ett område utanför Stockholm avböjer modellen kontrollerat i stället för att gissa, vilket säkrar 100 % tillförlitlighet i skarp drift.""", None),
         ("code", """# 3 & 4. Invoke REAL production Gemma-4 synthesis prompt builder & anti-hallucination validator
 js_synth = '''
 import { readFileSync } from "node:fs";

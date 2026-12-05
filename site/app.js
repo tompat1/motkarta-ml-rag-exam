@@ -215,7 +215,7 @@ async function renderSlides(selectedId) {
 }
 
 function setActiveNav(key) {
-  for (const link of document.querySelectorAll(".nav-link")) {
+  for (const link of document.querySelectorAll("[data-nav]")) {
     if (link.dataset.nav === key) {
       link.setAttribute("aria-current", "page");
     } else {
@@ -257,11 +257,11 @@ function renderHome() {
           and a fact-grounded Cloudflare Vectorize + Gemma-4 Concierge with zero shipped hallucinations.
         </p>
         <div class="hero-cta">
-          <a class="btn btn-primary" href="#/concierge">✦ Ask Exam Concierge (Meta-RAG)</a>
+          <a class="btn btn-primary" href="#/notebooks">Open Runnable Notebooks →</a>
           <a class="btn btn-accent" href="#/doc/del1">Read Del 1 &amp; Självutvärdering</a>
-          <a class="btn" href="#/notebooks">Runnable Notebooks →</a>
           <a class="btn" href="#/slides/architecture-deck">Presentation Slides (PDF)</a>
           <a class="btn" href="${LIVE_SITE_URL}" target="_blank" rel="noopener noreferrer">Live MOTKARTA ↗</a>
+          <a class="btn" href="${GITHUB_URL}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
         </div>
       </div>
 

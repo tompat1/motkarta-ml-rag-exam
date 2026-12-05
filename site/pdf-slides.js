@@ -67,8 +67,9 @@ export async function mountPdfSlides({
     updateControls();
 
     const rect = stageEl.getBoundingClientRect();
-    const availW = Math.max(200, rect.width - 112);
-    const availH = Math.max(180, rect.height - 28);
+    const horizPad = rect.width <= 720 ? 16 : 112;
+    const availW = Math.max(200, rect.width - horizPad);
+    const availH = Math.max(180, rect.height - 24);
 
     const page = await pdfDoc.getPage(currentPage);
     if (destroyed) return;

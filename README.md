@@ -3,8 +3,9 @@
 > **Course Exam Repository**: From Exploratory Data Analysis (EDA) and Deterministic Quality Gates to Multi-Signal Scoring (`transparent-scorer-v1.2`), Cross-Validated ML, and Production Hybrid Vector RAG over Stockholm's Independent Food Map (**3,301 published venues** across **18 verified curated sources**, **3,134+ indexed 1,024-dim vectors**).
 
 > **How to Evaluate This Repository**
-> - **Project origin:** Start with the original one-page course pitch in [`docs/initial-proposal.md`](docs/initial-proposal.md) to see how the project grew from an unbiased Stockholm food-map idea (with *"An Concierge ;)"* as a stretch goal) into the full ML + Hybrid Vector RAG system below.
-> - **Viewing on GitHub (no setup required):** Every architecture diagram, all 9 SVG charts, all 4 pre-executed Jupyter notebooks (with saved outputs & inline graphics), and all evaluation reports in `docs/ml/` render directly in the browser.
+> - **Del 1 (Teori & Självutvärdering):** Read all 20 answered theory questions and the 3 self-evaluation reflections in [`docs/del1-teori-och-sjalvutvardering.md`](docs/del1-teori-och-sjalvutvardering.md).
+> - **Presentations & project origin:** See the original one-page course pitch in [`docs/initial-proposal.md`](docs/initial-proposal.md) and the 7-slide project presentation summary in [`docs/presentation-motkarta.md`](docs/presentation-motkarta.md).
+> - **Viewing on GitHub (no setup required):** Every architecture diagram, all 9 SVG charts, all 4 pre-executed Jupyter notebooks (with saved outputs, inline graphics, and Swedish *Metodreflektion & Motivering* cells), and all evaluation reports in `docs/ml/` render directly in the browser.
 > - **Running locally (optional reproducibility check):** Terminal setup is only needed if you clone the repository to regenerate the figures/notebooks or execute the 72 automated tests (see Section 1 below).
 
 ---
@@ -147,8 +148,10 @@ motkarta-ml-rag-exam/
 │   └── concierge/               # intent, filters, gates, hybrid_search, retrieval, synthesis, facts
 ├── execution/                   # Vectorize indexing (index_concierge.py) & RAG evaluation harnesses
 ├── docs/
-│   ├── initial-proposal.md      # Original one-page course pitch & pitch-to-production summary
-│   └── ml/                      # Full architecture, data contracts, holdout & evaluation docs
+│   ├── del1-teori-och-sjalvutvardering.md  # Del 1 (20 theory Q&As) + Självutvärdering (VG)
+│   ├── initial-proposal.md                 # Original one-page course pitch & pitch-to-production summary
+│   ├── presentation-motkarta.md            # 7-slide MOTKARTA presentation summary
+│   └── ml/                                 # Full architecture, data contracts, holdout & evaluation docs
 ├── scripts/
 │   ├── generate_exam_figures.py # Re-generates all 9 SVG figures & diagrams from data/
 │   └── build_and_execute_notebooks.py

@@ -1049,6 +1049,118 @@ a {
   color: var(--muted);
 }
 
+/* Meta-RAG Exam Concierge */
+.concierge-shell {
+  border: 1.5px solid var(--rule-strong);
+  background: var(--surface);
+  padding: 1.75rem 2rem;
+}
+
+.concierge-form {
+  display: flex;
+  gap: 0.6rem;
+  margin: 1rem 0 0.85rem;
+}
+
+.concierge-input {
+  flex: 1;
+  padding: 0.72rem 0.95rem;
+  border: 1.5px solid var(--rule-strong);
+  border-radius: var(--radius);
+  font-family: var(--font-sans);
+  font-size: 0.98rem;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.concierge-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 1.25rem;
+}
+
+.chip-btn {
+  border: 1px solid var(--rule);
+  background: var(--surface-alt);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.3rem 0.72rem;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.chip-btn:hover {
+  border-color: var(--rule-strong);
+  background: var(--surface);
+}
+
+.concierge-telemetry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.6rem 0.85rem;
+  background: var(--surface-alt);
+  border: 1px solid var(--rule);
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  color: var(--muted);
+  margin-bottom: 1rem;
+}
+
+.concierge-answer {
+  border-left: 3.5px solid var(--emerald);
+  background: var(--bg);
+  padding: 1rem 1.2rem;
+  margin-bottom: 1.25rem;
+}
+
+.concierge-answer[data-status="abstention"] {
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.concierge-answer .prose {
+  padding: 0;
+}
+
+.concierge-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.source-card {
+  border: 1.5px solid var(--rule);
+  background: var(--surface);
+  padding: 0.95rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.source-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.source-scores {
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  color: var(--muted);
+}
+
+.source-snippet {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
 .lightbox-body {
   padding: 1rem;
   overflow: auto;

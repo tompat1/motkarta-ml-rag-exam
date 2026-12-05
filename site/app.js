@@ -12,6 +12,7 @@ import {
 } from "./manifest.js";
 import { ensurePyodide, isPyodideLoaded, runPythonCell } from "./pyodide-runner.js";
 import { mountPdfSlides } from "./pdf-slides.js";
+import { ensureMetaRagIndex, queryMetaRag } from "./meta-rag.js";
 
 let activeSlidesCleanup = null;
 
@@ -256,11 +257,11 @@ function renderHome() {
           and a fact-grounded Cloudflare Vectorize + Gemma-4 Concierge with zero shipped hallucinations.
         </p>
         <div class="hero-cta">
-          <a class="btn btn-primary" href="#/notebooks">Open Runnable Notebooks →</a>
+          <a class="btn btn-primary" href="#/concierge">✦ Ask Exam Concierge (Meta-RAG)</a>
           <a class="btn btn-accent" href="#/doc/del1">Read Del 1 &amp; Självutvärdering</a>
+          <a class="btn" href="#/notebooks">Runnable Notebooks →</a>
           <a class="btn" href="#/slides/architecture-deck">Presentation Slides (PDF)</a>
-          <a class="btn" href="${LIVE_SITE_URL}" target="_blank" rel="noopener noreferrer">Visit Live MOTKARTA ↗</a>
-          <a class="btn" href="${GITHUB_URL}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
+          <a class="btn" href="${LIVE_SITE_URL}" target="_blank" rel="noopener noreferrer">Live MOTKARTA ↗</a>
         </div>
       </div>
 
@@ -762,6 +763,134 @@ function renderDownloads() {
   }
 }
 
+async function renderConcierge(initialQuery = "") {
+  setActiveNav("concierge");
+
+  const samplePrompts = [
+    "Varför Isolation Forest och contamination=0.05?",
+    "Why Reciprocal Rank Fusion k=60?",
+    "How does Gemma-4 prevent hallucinations?",
+    "What are the RAG Triad metrics and latency SLAs?",
+    "Förklara Bias-Variance Trade-off och RMSE",
+    "What happens for McDonald's or sushi in Tokyo?",
+    "Best weather in Paris tomorrow (test abstention)",
+  ];
+
+  const chipsHtml = samplePrompts
+    .map((q) => `<button type="button" class="chip-btn" data-prompt="${escapeHtml(q)}">${escapeHtml(q)}</button>`)
+    .join("");
+
+  appEl.innerHTML = `
+    <div class="section-head" style="margin-top:0;">
+      <h1>✦ Exam Concierge — Meta-RAG over This Portfolio</h1>
+      <p>Live client-side Hybrid Retrieval (BM25 + TF-IDF Cosine → RRF <code>k=60</code>) with formal Abstention Policy across all 20 docs &amp; 4 notebooks.</p>
+    </div>
+
+    <section class="concierge-shell" aria-label="Exam Concierge search">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+        <span id="meta-rag-status" class="status-pill" data-state="busy">Building live chunk index...</span>
+        <span style="font-family:var(--font-mono);font-size:0.74rem;color:var(--muted);">Zero API keys · Zero hallucinations · 100% cited chunks</span>
+      </div>
+
+      <search>
+        <form id="concierge-form" class="concierge-form">
+          <label for="concierge-q" style="position:absolute;width:1px;height:1px;overflow:hidden;">Ask a question about the MOTKARTA exam portfolio</label>
+          <input id="concierge-q" class="concierge-input" type="search" placeholder="Ask in Swedish or English (e.g. 'Why RRF k=60?', 'Vad är RMSE?', 'Gemma-4 guardrails')..." value="${escapeHtml(initialQuery)}">
+          <button type="submit" class="btn btn-primary">Search Portfolio</button>
+        </form>
+      </search>
+
+      <div class="concierge-chips" aria-label="Example questions">${chipsHtml}</div>
+      <div id="concierge-results"></div>
+    </section>
+  `;
+
+  const statusEl = document.getElementById("meta-rag-status");
+  const inputEl = document.getElementById("concierge-q");
+  const formEl = document.getElementById("concierge-form");
+  const resultsEl = document.getElementById("concierge-results");
+
+  const runSearch = async (q) => {
+    const trimmed = q.trim();
+    if (!trimmed) return;
+    resultsEl.innerHTML = `<p style="color:var(--muted);">Running hybrid BM25 + TF-IDF cosine retrieval + RRF (k=60)...</p>`;
+    const res = await queryMetaRag(trimmed, 5);
+
+    const t = res.telemetry;
+    const telemetryHtml = `
+      <div class="concierge-telemetry">
+        <span><strong>Mode:</strong> ${escapeHtml(t.retrievalMode || "hybrid")}</span>
+        <span><strong>Latency:</strong> ${t.latencyMs} ms</span>
+        <span><strong>Chunks scanned:</strong> ${t.chunksScanned}</span>
+        <span><strong>RRF k:</strong> ${t.rrfK}</span>
+        <span><strong>Status:</strong> ${res.status === "ok" ? "Grounded (0 hallucinations)" : `Abstained (${escapeHtml(res.abstentionCode)})`}</span>
+      </div>
+    `;
+
+    const answerWrap = document.createElement("div");
+    answerWrap.className = "concierge-answer";
+    answerWrap.dataset.status = res.status;
+    const answerProse = document.createElement("div");
+    answerProse.className = "prose";
+    hydrateProseElement(answerProse, res.answer, "");
+    answerWrap.append(answerProse);
+
+    const sourcesWrap = document.createElement("div");
+    sourcesWrap.className = "concierge-sources";
+    if (res.results.length > 0) {
+      sourcesWrap.innerHTML = res.results
+        .map(
+          (r, idx) => `
+          <div class="source-card">
+            <div class="source-card-head">
+              <div>
+                <span class="card-tag">${escapeHtml(r.chunk.badge)}</span>
+                <strong>#${idx + 1} ${escapeHtml(r.chunk.sourceTitle)} — ${escapeHtml(r.chunk.heading)}</strong>
+              </div>
+              <a class="btn btn-sm btn-primary" href="${r.chunk.href}">Open Source →</a>
+            </div>
+            <p class="source-snippet">${escapeHtml(r.chunk.snippet)}</p>
+            <div class="source-scores">
+              RRF=${r.rrf.toFixed(4)} · BM25=${r.bm25.toFixed(2)} (rank ${r.lexRank ?? "—"}) · Cosine=${r.cosine.toFixed(3)} (rank ${r.vecRank ?? "—"}) · ${escapeHtml(r.chunk.sourcePath)}
+            </div>
+          </div>`
+        )
+        .join("");
+    }
+
+    resultsEl.innerHTML = telemetryHtml;
+    resultsEl.append(answerWrap, sourcesWrap);
+  };
+
+  formEl?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    runSearch(inputEl.value);
+  });
+
+  for (const chip of appEl.querySelectorAll(".chip-btn")) {
+    chip.addEventListener("click", () => {
+      inputEl.value = chip.dataset.prompt;
+      runSearch(inputEl.value);
+    });
+  }
+
+  try {
+    const idx = await ensureMetaRagIndex();
+    if (statusEl) {
+      statusEl.dataset.state = "ready";
+      statusEl.textContent = `Indexed ${idx.chunks.length} sections (${idx.vocabSize.toLocaleString()} terms) in ${idx.buildMs} ms`;
+    }
+    if (initialQuery) {
+      runSearch(initialQuery);
+    }
+  } catch (err) {
+    if (statusEl) {
+      statusEl.dataset.state = "error";
+      statusEl.textContent = `Index error: ${err.message}`;
+    }
+  }
+}
+
 /* ==================== ROUTER ==================== */
 
 async function route() {
@@ -774,7 +903,9 @@ async function route() {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   const view = parts[0] || "";
 
-  if (view === "slides") {
+  if (view === "concierge") {
+    await renderConcierge(parts[1] ? decodeURIComponent(parts[1]) : "");
+  } else if (view === "slides") {
     await renderSlides(parts[1]);
   } else if (view === "notebooks" || view === "notebook") {
     await renderNotebooks(parts[1]);

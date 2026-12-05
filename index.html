@@ -30,13 +30,13 @@
       </nav>
 
       <div class="header-actions">
-        <a class="btn btn-sm btn-primary header-search-btn" href="#/concierge" data-nav="concierge" aria-label="Ask Exam Concierge (Meta-RAG)">
+        <button type="button" id="concierge-toggle-btn" class="btn btn-sm btn-primary header-search-btn" aria-expanded="false" aria-controls="concierge-drawer" aria-label="Toggle Exam Concierge (Meta-RAG)">
           <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="7"/>
             <line x1="21" y1="21" x2="16.65" y2="16.65"/>
           </svg>
           <span class="header-search-label">Ask</span>
-        </a>
+        </button>
         <a class="btn btn-sm header-github-btn" href="https://github.com/tompat1/motkarta-ml-rag-exam" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
         <a class="btn btn-sm btn-accent" href="https://motkarta.rynell.org" target="_blank" rel="noopener noreferrer">Live MOTKARTA ↗</a>
       </div>
@@ -58,12 +58,39 @@
     <div id="lightbox-body" class="lightbox-body"></div>
   </dialog>
 
+  <div id="concierge-backdrop" class="drawer-backdrop" hidden></div>
+  <aside id="concierge-drawer" class="concierge-drawer" aria-label="Exam Concierge (Meta-RAG)" aria-hidden="true" hidden>
+    <div class="drawer-head">
+      <div>
+        <strong class="drawer-title">✦ Exam Concierge (Meta-RAG)</strong>
+        <div class="drawer-sub">Hybrid BM25 + TF-IDF Cosine → RRF (k=60) · SV &amp; EN</div>
+      </div>
+      <button type="button" id="concierge-close-btn" class="btn btn-sm" aria-label="Close Exam Concierge">✕ Close</button>
+    </div>
+    <div id="concierge-drawer-body" class="drawer-body"></div>
+  </aside>
+
+  <aside id="cookie-banner" class="cookie-banner" aria-label="Privacy and local storage preferences" hidden>
+    <div class="cookie-banner-head">
+      <span class="card-tag card-tag-accent" style="margin:0;">ZERO TRACKING · RÅDATA</span>
+      <button type="button" id="cookie-dismiss-x" class="cookie-close-x" aria-label="Dismiss banner">✕</button>
+    </div>
+    <p class="cookie-banner-text">
+      No ads, no analytics, no third-party tracking cookies. We only use browser <code>localStorage</code> to remember your Exam Concierge search history.
+    </p>
+    <div class="cookie-banner-actions">
+      <button type="button" id="cookie-accept-btn" class="btn btn-sm btn-primary">Accept (Save History)</button>
+      <button type="button" id="cookie-essential-btn" class="btn btn-sm">Essential Only</button>
+    </div>
+  </aside>
+
   <footer class="site-footer">
     <div class="footer-inner">
       <span><strong>MOTKARTA</strong> — Rynell · Python AI End-Assignment (Autumn 2026) · Zero-ad independent Stockholm food discovery.</span>
       <div class="footer-links">
         <a href="#/doc/del1">Del 1 &amp; Självutvärdering</a>
         <a href="#/notebooks">Runnable Notebooks</a>
+        <button type="button" id="cookie-prefs-link" class="footer-link-btn">Privacy &amp; Storage</button>
         <a href="https://motkarta.rynell.org" target="_blank" rel="noopener noreferrer">motkarta.rynell.org ↗</a>
         <a href="https://github.com/tompat1/motkarta-ml-rag-exam" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
       </div>

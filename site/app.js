@@ -21,6 +21,22 @@ const lightbox = document.getElementById("lightbox");
 const lightboxTitle = document.getElementById("lightbox-title");
 const lightboxBody = document.getElementById("lightbox-body");
 const lightboxExtraActions = document.getElementById("lightbox-extra-actions");
+const conciergeToggleBtn = document.getElementById("concierge-toggle-btn");
+const conciergeCloseBtn = document.getElementById("concierge-close-btn");
+const conciergeBackdrop = document.getElementById("concierge-backdrop");
+const conciergeDrawer = document.getElementById("concierge-drawer");
+const conciergeDrawerBody = document.getElementById("concierge-drawer-body");
+const cookieBanner = document.getElementById("cookie-banner");
+const cookieAcceptBtn = document.getElementById("cookie-accept-btn");
+const cookieEssentialBtn = document.getElementById("cookie-essential-btn");
+const cookieDismissX = document.getElementById("cookie-dismiss-x");
+const cookiePrefsLink = document.getElementById("cookie-prefs-link");
+
+const CONSENT_KEY = "motkarta_exam_storage_consent_v1";
+const HISTORY_KEY = "motkarta_exam_search_history_v1";
+let conciergeInitialized = false;
+let conciergeOpen = false;
+let conciergeRunQueryFn = null;
 
 const textCache = new Map();
 const nbCache = new Map();
@@ -763,8 +779,110 @@ function renderDownloads() {
   }
 }
 
-async function renderConcierge(initialQuery = "") {
-  setActiveNav("concierge");
+/* ==================== STORAGE CONSENT & SEARCH HISTORY ==================== */
+
+function getStorageConsent() {
+  try {
+    if (localStorage.getItem(CONSENT_KEY) === "accepted") return "accepted";
+    if (sessionStorage.getItem(CONSENT_KEY) === "essential") return "essential";
+  } catch {
+    return "essential";
+  }
+  return null;
+}
+
+function setStorageConsent(choice) {
+  try {
+    if (choice === "accepted") {
+      localStorage.setItem(CONSENT_KEY, "accepted");
+      sessionStorage.removeItem(CONSENT_KEY);
+    } else {
+      localStorage.removeItem(CONSENT_KEY);
+      localStorage.removeItem(HISTORY_KEY);
+      sessionStorage.setItem(CONSENT_KEY, "essential");
+    }
+  } catch {
+    // ignore storage restriction
+  }
+  if (cookieBanner) cookieBanner.hidden = true;
+  renderSearchHistoryUI();
+}
+
+function getSearchHistory() {
+  if (getStorageConsent() !== "accepted") return [];
+  try {
+    const raw = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter((x) => typeof x === "string").slice(0, 8) : [];
+  } catch {
+    return [];
+  }
+}
+
+function addSearchHistory(query) {
+  const q = query.trim();
+  if (!q || getStorageConsent() !== "accepted") return;
+  try {
+    const prev = getSearchHistory().filter((item) => item.toLowerCase() !== q.toLowerCase());
+    localStorage.setItem(HISTORY_KEY, JSON.stringify([q, ...prev].slice(0, 8)));
+  } catch {
+    // ignore
+  }
+  renderSearchHistoryUI();
+}
+
+function clearSearchHistory() {
+  try {
+    localStorage.removeItem(HISTORY_KEY);
+  } catch {
+    // ignore
+  }
+  renderSearchHistoryUI();
+}
+
+function renderSearchHistoryUI() {
+  const host = document.getElementById("concierge-history");
+  if (!host) return;
+  const items = getSearchHistory();
+  if (items.length === 0) {
+    host.replaceChildren();
+    return;
+  }
+  host.innerHTML = `
+    <div class="history-row">
+      <span class="history-label">Recent Searches</span>
+      <button type="button" id="history-clear-btn" class="history-clear-btn">Clear</button>
+    </div>
+    <div class="concierge-chips">
+      ${items.map((q) => `<button type="button" class="chip-btn chip-history" data-history-q="${escapeHtml(q)}">${escapeHtml(q)}</button>`).join("")}
+    </div>
+  `;
+  host.querySelector("#history-clear-btn")?.addEventListener("click", clearSearchHistory);
+  for (const btn of host.querySelectorAll("[data-history-q]")) {
+    btn.addEventListener("click", () => {
+      const inputEl = document.getElementById("concierge-q");
+      if (inputEl) inputEl.value = btn.dataset.historyQ;
+      conciergeRunQueryFn?.(btn.dataset.historyQ);
+    });
+  }
+}
+
+function initCookieBanner() {
+  if (cookieBanner && !getStorageConsent()) {
+    cookieBanner.hidden = false;
+  }
+  cookieAcceptBtn?.addEventListener("click", () => setStorageConsent("accepted"));
+  cookieEssentialBtn?.addEventListener("click", () => setStorageConsent("essential"));
+  cookieDismissX?.addEventListener("click", () => setStorageConsent("essential"));
+  cookiePrefsLink?.addEventListener("click", () => {
+    if (cookieBanner) cookieBanner.hidden = false;
+  });
+}
+
+/* ==================== SLIDE-OUT EXAM CONCIERGE DRAWER ==================== */
+
+async function initConciergeDrawer() {
+  if (conciergeInitialized || !conciergeDrawerBody) return;
+  conciergeInitialized = true;
 
   const samplePrompts = [
     "Varför Isolation Forest och contamination=0.05?",
@@ -772,7 +890,6 @@ async function renderConcierge(initialQuery = "") {
     "How does Gemma-4 prevent hallucinations?",
     "What are the RAG Triad metrics and latency SLAs?",
     "Förklara Bias-Variance Trade-off och RMSE",
-    "What happens for McDonald's or sushi in Tokyo?",
     "Best weather in Paris tomorrow (test abstention)",
   ];
 
@@ -780,29 +897,25 @@ async function renderConcierge(initialQuery = "") {
     .map((q) => `<button type="button" class="chip-btn" data-prompt="${escapeHtml(q)}">${escapeHtml(q)}</button>`)
     .join("");
 
-  appEl.innerHTML = `
-    <div class="section-head" style="margin-top:0;">
-      <h1>✦ Exam Concierge — Meta-RAG over This Portfolio</h1>
-      <p>Live client-side Hybrid Retrieval (BM25 + TF-IDF Cosine → RRF <code>k=60</code>) with formal Abstention Policy across all 20 docs &amp; 4 notebooks.</p>
+  conciergeDrawerBody.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.5rem;">
+      <span id="meta-rag-status" class="status-pill" data-state="busy">Indexing portfolio...</span>
+      <span style="font-family:var(--font-mono);font-size:0.7rem;color:var(--muted);">100% cited · 0 hallucinations</span>
     </div>
 
-    <section class="concierge-shell" aria-label="Exam Concierge search">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
-        <span id="meta-rag-status" class="status-pill" data-state="busy">Building live chunk index...</span>
-        <span style="font-family:var(--font-mono);font-size:0.74rem;color:var(--muted);">Zero API keys · Zero hallucinations · 100% cited chunks</span>
-      </div>
+    <search>
+      <form id="concierge-form" class="concierge-form">
+        <label for="concierge-q" style="position:absolute;width:1px;height:1px;overflow:hidden;">Ask a question about the MOTKARTA exam portfolio</label>
+        <input id="concierge-q" class="concierge-input" type="search" placeholder="Ask in Swedish or English...">
+        <button type="submit" class="btn btn-primary">Search</button>
+      </form>
+    </search>
 
-      <search>
-        <form id="concierge-form" class="concierge-form">
-          <label for="concierge-q" style="position:absolute;width:1px;height:1px;overflow:hidden;">Ask a question about the MOTKARTA exam portfolio</label>
-          <input id="concierge-q" class="concierge-input" type="search" placeholder="Ask in Swedish or English (e.g. 'Why RRF k=60?', 'Vad är RMSE?', 'Gemma-4 guardrails')..." value="${escapeHtml(initialQuery)}">
-          <button type="submit" class="btn btn-primary">Search Portfolio</button>
-        </form>
-      </search>
+    <div id="concierge-history"></div>
 
-      <div class="concierge-chips" aria-label="Example questions">${chipsHtml}</div>
-      <div id="concierge-results"></div>
-    </section>
+    <div class="history-row"><span class="history-label">Try Asking</span></div>
+    <div class="concierge-chips" aria-label="Example questions">${chipsHtml}</div>
+    <div id="concierge-results"></div>
   `;
 
   const statusEl = document.getElementById("meta-rag-status");
@@ -810,10 +923,13 @@ async function renderConcierge(initialQuery = "") {
   const formEl = document.getElementById("concierge-form");
   const resultsEl = document.getElementById("concierge-results");
 
+  renderSearchHistoryUI();
+
   const runSearch = async (q) => {
     const trimmed = q.trim();
     if (!trimmed) return;
-    resultsEl.innerHTML = `<p style="color:var(--muted);">Running hybrid BM25 + TF-IDF cosine retrieval + RRF (k=60)...</p>`;
+    addSearchHistory(trimmed);
+    resultsEl.innerHTML = `<p style="color:var(--muted);font-size:0.86rem;">Running hybrid BM25 + TF-IDF cosine → RRF (k=60)...</p>`;
     const res = await queryMetaRag(trimmed, 5);
 
     const t = res.telemetry;
@@ -821,9 +937,8 @@ async function renderConcierge(initialQuery = "") {
       <div class="concierge-telemetry">
         <span><strong>Mode:</strong> ${escapeHtml(t.retrievalMode || "hybrid")}</span>
         <span><strong>Latency:</strong> ${t.latencyMs} ms</span>
-        <span><strong>Chunks scanned:</strong> ${t.chunksScanned}</span>
-        <span><strong>RRF k:</strong> ${t.rrfK}</span>
-        <span><strong>Status:</strong> ${res.status === "ok" ? "Grounded (0 hallucinations)" : `Abstained (${escapeHtml(res.abstentionCode)})`}</span>
+        <span><strong>Chunks:</strong> ${t.chunksScanned}</span>
+        <span><strong>Status:</strong> ${res.status === "ok" ? "Grounded (0 hall.)" : `Abstained (${escapeHtml(res.abstentionCode)})`}</span>
       </div>
     `;
 
@@ -847,11 +962,11 @@ async function renderConcierge(initialQuery = "") {
                 <span class="card-tag">${escapeHtml(r.chunk.badge)}</span>
                 <strong>#${idx + 1} ${escapeHtml(r.chunk.sourceTitle)} — ${escapeHtml(r.chunk.heading)}</strong>
               </div>
-              <a class="btn btn-sm btn-primary" href="${r.chunk.href}">Open Source →</a>
+              <a class="btn btn-sm btn-primary" data-close-drawer href="${r.chunk.href}">Open →</a>
             </div>
             <p class="source-snippet">${escapeHtml(r.chunk.snippet)}</p>
             <div class="source-scores">
-              RRF=${r.rrf.toFixed(4)} · BM25=${r.bm25.toFixed(2)} (rank ${r.lexRank ?? "—"}) · Cosine=${r.cosine.toFixed(3)} (rank ${r.vecRank ?? "—"}) · ${escapeHtml(r.chunk.sourcePath)}
+              RRF=${r.rrf.toFixed(4)} · BM25=${r.bm25.toFixed(2)} (rank ${r.lexRank ?? "—"}) · Cosine=${r.cosine.toFixed(3)} (rank ${r.vecRank ?? "—"})
             </div>
           </div>`
         )
@@ -860,14 +975,20 @@ async function renderConcierge(initialQuery = "") {
 
     resultsEl.innerHTML = telemetryHtml;
     resultsEl.append(answerWrap, sourcesWrap);
+
+    for (const a of resultsEl.querySelectorAll("[data-close-drawer]")) {
+      a.addEventListener("click", () => closeConciergeDrawer());
+    }
   };
+
+  conciergeRunQueryFn = runSearch;
 
   formEl?.addEventListener("submit", (e) => {
     e.preventDefault();
     runSearch(inputEl.value);
   });
 
-  for (const chip of appEl.querySelectorAll(".chip-btn")) {
+  for (const chip of conciergeDrawerBody.querySelectorAll("[data-prompt]")) {
     chip.addEventListener("click", () => {
       inputEl.value = chip.dataset.prompt;
       runSearch(inputEl.value);
@@ -880,9 +1001,6 @@ async function renderConcierge(initialQuery = "") {
       statusEl.dataset.state = "ready";
       statusEl.textContent = `Indexed ${idx.chunks.length} sections (${idx.vocabSize.toLocaleString()} terms) in ${idx.buildMs} ms`;
     }
-    if (initialQuery) {
-      runSearch(initialQuery);
-    }
   } catch (err) {
     if (statusEl) {
       statusEl.dataset.state = "error";
@@ -890,6 +1008,54 @@ async function renderConcierge(initialQuery = "") {
     }
   }
 }
+
+async function openConciergeDrawer(initialQuery = "") {
+  if (!conciergeDrawer || !conciergeBackdrop) return;
+  conciergeOpen = true;
+  conciergeBackdrop.hidden = false;
+  conciergeDrawer.hidden = false;
+  conciergeDrawer.setAttribute("aria-hidden", "false");
+  conciergeToggleBtn?.setAttribute("aria-expanded", "true");
+  requestAnimationFrame(() => conciergeDrawer.classList.add("is-open"));
+
+  await initConciergeDrawer();
+  renderSearchHistoryUI();
+  const inputEl = document.getElementById("concierge-q");
+  if (initialQuery && inputEl) {
+    inputEl.value = initialQuery;
+    conciergeRunQueryFn?.(initialQuery);
+  }
+  inputEl?.focus();
+}
+
+function closeConciergeDrawer() {
+  if (!conciergeDrawer || !conciergeBackdrop || !conciergeOpen) return;
+  conciergeOpen = false;
+  conciergeDrawer.classList.remove("is-open");
+  conciergeDrawer.setAttribute("aria-hidden", "true");
+  conciergeToggleBtn?.setAttribute("aria-expanded", "false");
+  conciergeBackdrop.hidden = true;
+  setTimeout(() => {
+    if (!conciergeOpen) conciergeDrawer.hidden = true;
+  }, 200);
+}
+
+function toggleConciergeDrawer() {
+  if (conciergeOpen) {
+    closeConciergeDrawer();
+  } else {
+    openConciergeDrawer();
+  }
+}
+
+conciergeToggleBtn?.addEventListener("click", toggleConciergeDrawer);
+conciergeCloseBtn?.addEventListener("click", closeConciergeDrawer);
+conciergeBackdrop?.addEventListener("click", closeConciergeDrawer);
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && conciergeOpen) {
+    closeConciergeDrawer();
+  }
+});
 
 /* ==================== ROUTER ==================== */
 
@@ -904,16 +1070,22 @@ async function route() {
   const view = parts[0] || "";
 
   if (view === "concierge") {
-    await renderConcierge(parts[1] ? decodeURIComponent(parts[1]) : "");
+    renderHome();
+    await openConciergeDrawer(parts[1] ? decodeURIComponent(parts[1]) : "");
   } else if (view === "slides") {
+    closeConciergeDrawer();
     await renderSlides(parts[1]);
   } else if (view === "notebooks" || view === "notebook") {
+    closeConciergeDrawer();
     await renderNotebooks(parts[1]);
   } else if (view === "docs" || view === "doc") {
+    closeConciergeDrawer();
     await renderDocs(parts[1]);
   } else if (view === "figures") {
+    closeConciergeDrawer();
     renderFigures();
   } else if (view === "downloads") {
+    closeConciergeDrawer();
     renderDownloads();
   } else {
     renderHome();
@@ -923,4 +1095,7 @@ async function route() {
 }
 
 window.addEventListener("hashchange", route);
-window.addEventListener("DOMContentLoaded", route);
+window.addEventListener("DOMContentLoaded", () => {
+  initCookieBanner();
+  route();
+});

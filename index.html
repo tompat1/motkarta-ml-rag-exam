@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MOTKARTA — AI &amp; Hybrid Vector RAG Exam Portfolio</title>
+  <meta name="description" content="Interactive exam portfolio for MOTKARTA: Stockholm's independent food map, ML anomaly detection, cross-validated scoring, and Hybrid Vector RAG Concierge.">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+  <link rel="stylesheet" href="./site/styles.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#/">
+        <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+          <rect width="64" height="64" rx="6" fill="#FCFBF7" stroke="#141414" stroke-width="2.5"/>
+          <path d="M12 48 L12 16 L32 34 L52 16 L52 48" fill="none" stroke="#141414" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M18 48 L18 26 L32 39 L46 26 L46 48" fill="none" stroke="#5C5852" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="32" cy="48" r="4" fill="#D94E2A"/>
+        </svg>
+        <span class="brand-text">
+          <span class="brand-name">MOTKARTA</span>
+          <span class="brand-sub">AI &amp; Hybrid Vector RAG Exam</span>
+        </span>
+      </a>
+
+      <nav class="main-nav" aria-label="Primary">
+        <ul>
+          <li><a class="nav-link" href="#/" data-nav="home">Overview</a></li>
+          <li><a class="nav-link" href="#/notebooks" data-nav="notebooks">Notebooks</a></li>
+          <li><a class="nav-link" href="#/docs" data-nav="docs">Docs &amp; Del 1</a></li>
+          <li><a class="nav-link" href="#/figures" data-nav="figures">Figures</a></li>
+          <li><a class="nav-link" href="#/downloads" data-nav="downloads">Downloads</a></li>
+        </ul>
+      </nav>
+
+      <div class="header-actions">
+        <a class="btn btn-sm" href="https://github.com/tompat1/motkarta-ml-rag-exam" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
+        <a class="btn btn-sm btn-accent" href="https://motkarta.rynell.org" target="_blank" rel="noopener noreferrer">Live MOTKARTA ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="app" class="app-main" tabindex="-1"></main>
+
+  <dialog id="lightbox" class="lightbox-dialog" closedby="any" aria-labelledby="lightbox-title">
+    <div class="lightbox-head">
+      <strong id="lightbox-title">Figure Preview</strong>
+      <form method="dialog">
+        <button type="submit" class="btn btn-sm">Close</button>
+      </form>
+    </div>
+    <div id="lightbox-body" class="lightbox-body"></div>
+  </dialog>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span><strong>MOTKARTA</strong> — Rynell · Python AI End-Assignment (Autumn 2026) · Zero-ad independent Stockholm food discovery.</span>
+      <div class="footer-links">
+        <a href="#/doc/del1">Del 1 &amp; Självutvärdering</a>
+        <a href="#/notebooks">Runnable Notebooks</a>
+        <a href="https://motkarta.rynell.org" target="_blank" rel="noopener noreferrer">motkarta.rynell.org ↗</a>
+        <a href="https://github.com/tompat1/motkarta-ml-rag-exam" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="./site/app.js"></script>
+</body>
+</html>

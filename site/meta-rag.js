@@ -23,7 +23,8 @@ const SYNONYM_GROUPS = [
   ["chain", "chains", "kedjor", "mcdonald", "exkludering", "exclusion", "polygon", "boundary", "stockholm"],
   ["bias", "variance", "trade-off", "overfitting", "underfitting", "regularization", "regularisering", "lasso", "ridge"],
   ["waterfront", "sjöutsikt", "geography", "geografi", "shoreline", "landmark", "slussen", "södermalm"],
-  ["vg", "betyg", "självutvärdering", "terese", "hitl", "human-in-the-loop", "dashboard"],
+  ["vg", "betyg", "självutvärdering", "terese"],
+  ["hil", "hitl", "human-in-the-loop", "admin", "dashboard", "admin-dashboard", "review", "queue", "duplicates", "dubbletter", "governance", "ml-transparens", "provenance", "conflicts", "venue", "registry"],
 ];
 
 const SYNONYM_MAP = new Map();
@@ -178,7 +179,21 @@ export async function ensureMetaRagIndex(onProgress = () => {}) {
       })
     );
 
-    // 3. Build BM25 + TF-IDF cosine vector index
+    // 3. Index the live Human-in-the-Loop (HITL) Admin Dashboard screenshot artifact
+    chunks.push({
+      id: "figure:08_admin_hitl_dashboard",
+      sourceType: "figure",
+      sourceId: "08_admin_hitl_dashboard",
+      sourceTitle: "08 — Human-in-the-Loop (HITL) Admin Dashboard",
+      sourcePath: "figures/08_admin_hitl_dashboard.png",
+      href: "#/figures",
+      badge: "HITL Dashboard",
+      heading: "Production Human-in-the-Loop (HITL / HIL) Admin Dashboard & Review Queue",
+      text: "MOTKARTA internal Human-in-the-Loop (HITL / HIL) Data Management Admin Dashboard at motkarta.rynell.org. Features Pending Approval Review Queue (919 records), Duplicate Resolution (161 duplicates), D1 Runtime Check Passed with ML-Transparens verifying establishments, evidence_sources, admin_review_events, and recommendation_events tables, plus the Venue Registry for auditing status, evidence confidence, provenance, freshness (100% <= 90 days), conflicts, and manual Confirm / Review / Remove governance before vector indexing.",
+      snippet: "Production Human-in-the-Loop (HITL) Admin Dashboard at motkarta.rynell.org: Review Queue (Pending Approval), 161 Duplicate Resolution, D1 Runtime Check & ML-Transparens, and Venue Registry for manual audit of provenance, confidence, and conflicts before vector indexing.",
+    });
+
+    // 4. Build BM25 + TF-IDF cosine vector index
     const N = chunks.length;
     const df = new Map();
     const docTermFreqs = [];

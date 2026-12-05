@@ -310,6 +310,13 @@ export const FIGURES = [
     width: 1120,
     height: 510,
   },
+  {
+    path: "figures/08_admin_hitl_dashboard.png",
+    title: "08 — Human-in-the-Loop (HITL) Admin Dashboard & Review Queue",
+    category: "HITL Governance",
+    width: 1024,
+    height: 653,
+  },
 ];
 
 export const PDF_PRESENTATIONS = [

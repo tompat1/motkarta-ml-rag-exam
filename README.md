@@ -126,6 +126,9 @@ Following the initial exam snapshot, four production ML, RAG, and data-governanc
 - **Coordinate-Grounded Geography & Waterfront RAG** ([`lib/concierge/geography.ts`](lib/concierge/geography.ts), [`lib/concierge/retrieval.ts`](lib/concierge/retrieval.ts), [`docs/ml/concierge-rag.md`](docs/ml/concierge-rag.md)): Resolves 55+ Stockholm landmarks/stations/parks and any catalog venue as coordinate anchors (`"ölbar inom 500 m från Slussen"`, `"bar nära Drop Coffee"`), computes polyline distance to Stockholm's shoreline for `sjöutsikt` / `waterfront` queries, ranks geographic extremes (`nordligaste`, `sydligaste`, `mest centrala`) and compass quadrants, and prioritizes direct cuisine matches over indirect synonym aliases.
 - **Stockholms Stad Polygon & Outer-Ring Publication Gate** ([`motkarta/stockholm_boundary.py`](motkarta/stockholm_boundary.py), [`lib/stockholm-boundary-gate.ts`](lib/stockholm-boundary-gate.ts), [`lib/place-visibility.ts`](lib/place-visibility.ts)): Enforces a 22-vertex Stockholms stad polygon, a 17.5 km exurban distance cap, and outer-ring (`> 9 km`) corroboration across build-time enrichment, runtime visibility, and CI artifact validation.
 - **Resilient D1 Fallback & Curated Corpus Expansion**: Expanded live coverage to **3,301** published venues across **18** curated sources (adding Thatsup Stockholm, Stockholm City Break, and Visit Stockholm Open API CC BY 4.0) with Burgerdudes cuisine hygiene and a zero-`503` D1 heavy-join timeout fallback.
+- **Human-in-the-Loop (HITL) Admin Dashboard**: Internal production review desk for auditing pending venues, resolving duplicates, inspecting provenance/evidence confidence, and verifying D1 schema & ML transparency before vector indexing.
+
+![MOTKARTA Human-in-the-Loop Admin Dashboard](figures/08_admin_hitl_dashboard.png)
 
 ---
 

@@ -229,4 +229,6 @@ Jag vill särskilt lyfta fram hur projektet **knyter ihop kursens två huvuddela
 - **Human-in-the-Loop (HITL) och bakomliggande admin-dashboard:**
   För att säkerställa högsta möjliga dataintegritet och förhindra att kommersiella kedjor eller felaktiga datapunkter passerar obemärkt genom automatiserade pipelines har jag byggt en intern admin-dashboard för MOTKARTA. Denna fungerar som ett praktiskt *Human-in-the-Loop*-lager där avvikelser från Isolation Forest, gränsfall vid deduplicering och nya kvalitetsrapporter kan auditeras, flaggas och korrigeras manuellt innan data slutgiltigt vektoriseras och görs sökbar i Concierge. Detta illustrerar hur AI-automatisering och mänsklig domänexpertis samverkar för att skapa ett pålitligt och transparent produktionssystem.
 
+![MOTKARTA Human-in-the-Loop Admin Dashboard — Review Queue, Duplicates & ML Transparency](../figures/08_admin_hitl_dashboard.png)
+
 All kod, data och dokumentation finns tillgänglig i mitt publika GitHub-repo (`tompat1/motkarta-ml-rag-exam`). Där kan alla diagram, mätresultat och notebooks granskas direkt i webbläsaren, eller reproduceras lokalt via ett enda verifieringskommando (`bash scripts/verify_exam.sh`). Lösningen finns även i skarp produktionsdrift på **https://motkarta.rynell.org**.

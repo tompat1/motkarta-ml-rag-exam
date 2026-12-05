@@ -371,10 +371,28 @@ function renderHome() {
         <a class="btn btn-sm" href="./figures/00_system_architecture.svg" download>Download SVG</a>
       </figcaption>
     </figure>
+
+    <div class="section-head">
+      <h2>Human-in-the-Loop (HITL) Admin Dashboard</h2>
+      <p>Live production review desk at <code>motkarta.rynell.org</code> for auditing Isolation Forest anomalies, duplicates, provenance &amp; D1 schema health before vector indexing.</p>
+    </div>
+
+    <figure class="figure-card">
+      <button type="button" class="figure-thumb-btn" id="hero-admin-btn" aria-label="Zoom MOTKARTA Human-in-the-Loop Admin Dashboard screenshot">
+        <img src="./figures/08_admin_hitl_dashboard.png" alt="MOTKARTA Human-in-the-Loop Admin Dashboard showing Pending Approval Review Queue, 161 Duplicates, Runtime Check Passed, and Venue Registry" width="1024" height="653" loading="lazy">
+      </button>
+      <figcaption class="figure-meta">
+        <strong>08 — Production HITL Governance: Review Queue, Duplicate Resolution, Evidence Confidence &amp; ML Transparency</strong>
+        <a class="btn btn-sm" href="./figures/08_admin_hitl_dashboard.png" download>Download PNG</a>
+      </figcaption>
+    </figure>
   `;
 
   document.getElementById("hero-arch-btn")?.addEventListener("click", () => {
     openLightbox("./figures/00_system_architecture.svg", "00 — End-to-End System Architecture");
+  });
+  document.getElementById("hero-admin-btn")?.addEventListener("click", () => {
+    openLightbox("./figures/08_admin_hitl_dashboard.png", "08 — Human-in-the-Loop (HITL) Admin Dashboard");
   });
 }
 
@@ -885,6 +903,7 @@ async function initConciergeDrawer() {
   conciergeInitialized = true;
 
   const samplePrompts = [
+    "Human-in-the-Loop (HITL) & Admin Dashboard",
     "Varför Isolation Forest och contamination=0.05?",
     "Why Reciprocal Rank Fusion k=60?",
     "How does Gemma-4 prevent hallucinations?",

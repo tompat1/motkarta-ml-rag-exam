@@ -15,17 +15,8 @@
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand" href="#/">
-        <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
-          <rect width="64" height="64" rx="6" fill="#FCFBF7" stroke="#141414" stroke-width="2.5"/>
-          <path d="M12 48 L12 16 L32 34 L52 16 L52 48" fill="none" stroke="#141414" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M18 48 L18 26 L32 39 L46 26 L46 48" fill="none" stroke="#5C5852" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="32" cy="48" r="4" fill="#D94E2A"/>
-        </svg>
-        <span class="brand-text">
-          <span class="brand-name">MOTKARTA</span>
-          <span class="brand-sub">AI &amp; Hybrid Vector RAG Exam</span>
-        </span>
+      <a class="brand" href="#/" aria-label="MATKARTA STHLM — AI &amp; Hybrid Vector RAG Exam Home">
+        <img class="brand-logo" src="./site/matkarta-logo.png" alt="MATKARTA STHLM" width="1024" height="153" fetchpriority="high">
       </a>
 
       <nav class="main-nav" aria-label="Primary">
@@ -49,10 +40,13 @@
 
   <dialog id="lightbox" class="lightbox-dialog" closedby="any" aria-labelledby="lightbox-title">
     <div class="lightbox-head">
-      <strong id="lightbox-title">Figure Preview</strong>
-      <form method="dialog">
-        <button type="submit" class="btn btn-sm">Close</button>
-      </form>
+      <strong id="lightbox-title">Preview</strong>
+      <div class="lightbox-actions">
+        <span id="lightbox-extra-actions" class="lightbox-actions"></span>
+        <form method="dialog">
+          <button type="submit" class="btn btn-sm">Close</button>
+        </form>
+      </div>
     </div>
     <div id="lightbox-body" class="lightbox-body"></div>
   </dialog>

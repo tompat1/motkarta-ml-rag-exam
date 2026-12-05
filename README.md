@@ -4,7 +4,7 @@
 
 > **How to Evaluate This Repository**
 > - **Del 1 (Teori & Självutvärdering):** Read all 20 answered theory questions and the 3 self-evaluation reflections in [`docs/del1-teori-och-sjalvutvardering.md`](docs/del1-teori-och-sjalvutvardering.md).
-> - **Presentations & project origin:** See the original one-page course pitch in [`docs/initial-proposal.md`](docs/initial-proposal.md) and the 7-slide project presentation summary in [`docs/presentation-motkarta.md`](docs/presentation-motkarta.md).
+> - **Presentations & project origin:** View the 7-slide architecture deck ([`docs/Motkarta_AI_Architecture presentation.pdf`](docs/Motkarta_AI_Architecture%20presentation.pdf) / [`docs/presentation-motkarta.md`](docs/presentation-motkarta.md)) and the original one-page course pitch ([`docs/Python final assignment first pitch.pdf`](docs/Python%20final%20assignment%20first%20pitch.pdf) / [`docs/initial-proposal.md`](docs/initial-proposal.md)).
 > - **Viewing on GitHub (no setup required):** Every architecture diagram, all 9 SVG charts, all 4 pre-executed Jupyter notebooks (with saved outputs, inline graphics, and Swedish *Metodreflektion & Motivering* cells), and all evaluation reports in `docs/ml/` render directly in the browser.
 > - **Running locally (optional reproducibility check):** Terminal setup is only needed if you clone the repository to regenerate the figures/notebooks or execute the 72 automated tests (see Section 1 below).
 

@@ -6,6 +6,7 @@ import {
   GITHUB_ZIP_URL,
   LIVE_SITE_URL,
   NOTEBOOKS,
+  PDF_PRESENTATIONS,
   colabUrl,
   githubBlobUrl,
 } from "./manifest.js";
@@ -15,6 +16,7 @@ const appEl = document.getElementById("app");
 const lightbox = document.getElementById("lightbox");
 const lightboxTitle = document.getElementById("lightbox-title");
 const lightboxBody = document.getElementById("lightbox-body");
+const lightboxExtraActions = document.getElementById("lightbox-extra-actions");
 
 const textCache = new Map();
 const nbCache = new Map();
@@ -130,12 +132,48 @@ function hydrateProseElement(container, mdText, basePath = "") {
 
 function openLightbox(src, title) {
   lightboxTitle.textContent = title;
+  lightboxExtraActions.replaceChildren();
   lightboxBody.replaceChildren();
   const img = document.createElement("img");
   img.src = src;
   img.alt = title;
   lightboxBody.append(img);
   lightbox.showModal();
+}
+
+// Backdrop click fallback for Safari <dialog> light-dismiss
+lightbox?.addEventListener("click", (e) => {
+  if (e.target === lightbox) lightbox.close();
+});
+
+function renderSlides(selectedId) {
+  setActiveNav("home");
+  const current = PDF_PRESENTATIONS.find((p) => p.id === selectedId) || PDF_PRESENTATIONS[0];
+  const encodedUrl = `./${encodeURI(current.path)}`;
+
+  const switcherBtns = PDF_PRESENTATIONS.map(
+    (p) => `
+    <a class="btn btn-sm ${p.id === current.id ? "btn-primary" : ""}" href="#/slides/${p.id}">
+      ${escapeHtml(p.shortTitle)}
+    </a>`
+  ).join("");
+
+  appEl.innerHTML = `
+    <section class="slides-shell" aria-label="${escapeHtml(current.title)}">
+      <div class="slides-topbar">
+        <div class="slides-topbar-left">
+          <a class="btn btn-sm btn-accent" href="#/">← Back to Overview</a>
+          <span class="slides-title">${escapeHtml(current.title)}</span>
+        </div>
+        <div class="lightbox-actions">
+          ${switcherBtns}
+          <a class="btn btn-sm" href="${encodedUrl}" download>Download PDF</a>
+          <a class="btn btn-sm" href="#/" aria-label="Exit full-screen slides">✕ Exit</a>
+        </div>
+      </div>
+      <iframe class="slides-frame" src="${encodedUrl}#view=FitH" title="${escapeHtml(current.title)}"></iframe>
+    </section>
+  `;
 }
 
 function setActiveNav(key) {
@@ -183,20 +221,14 @@ function renderHome() {
         <div class="hero-cta">
           <a class="btn btn-primary" href="#/notebooks">Open Runnable Notebooks →</a>
           <a class="btn btn-accent" href="#/doc/del1">Read Del 1 &amp; Självutvärdering</a>
+          <a class="btn" href="#/slides/architecture-deck">Presentation Slides (PDF)</a>
           <a class="btn" href="${LIVE_SITE_URL}" target="_blank" rel="noopener noreferrer">Visit Live MOTKARTA ↗</a>
           <a class="btn" href="${GITHUB_URL}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
         </div>
       </div>
 
       <div class="hero-emblem" aria-hidden="true">
-        <svg viewBox="0 0 220 155" fill="none">
-          <path d="M22 132 C22 86, 30 34, 48 22 C66 10, 82 54, 110 74 C138 54, 154 10, 172 22 C190 34, 198 86, 198 132" stroke="#141414" stroke-width="2.4"/>
-          <path d="M34 134 C34 94, 42 46, 56 36 C72 25, 86 64, 110 83 C134 64, 148 25, 164 36 C178 46, 186 94, 186 134" stroke="#141414" stroke-width="1.9"/>
-          <path d="M46 136 C46 102, 54 58, 66 50 C80 41, 92 74, 110 92 C128 74, 140 41, 154 50 C166 58, 174 102, 174 136" stroke="#141414" stroke-width="1.5"/>
-          <path d="M58 138 C58 110, 65 72, 76 64 C88 56, 97 84, 110 101 C123 84, 132 56, 144 64 C155 72, 162 110, 162 138" stroke="#5C5852" stroke-width="1.2"/>
-          <path d="M70 140 C70 118, 76 86, 86 79 C96 72, 102 94, 110 110 C118 94, 124 72, 134 79 C144 86, 150 118, 150 140" stroke="#5C5852" stroke-width="1"/>
-          <circle cx="110" cy="126" r="7.5" fill="#D94E2A"/>
-        </svg>
+        <img src="./site/matkarta-pin.png" alt="" width="101" height="150" fetchpriority="high">
         <p class="hero-emblem-word">RÅDATA</p>
         <p class="hero-emblem-cap">STOCKHOLM · BORD FÖR BORD</p>
       </div>
@@ -249,14 +281,17 @@ function renderHome() {
         <div class="card-footer"><span>EDA → ML/LTR → Hybrid RAG → Gemma-4</span><span>Launch →</span></div>
       </a>
 
-      <a class="card" href="#/doc/presentation">
+      <div class="card">
         <div>
-          <span class="card-tag">Presentations</span>
-          <h3>Initial Pitch &amp; 7-Slide Deck</h3>
-          <p>Follow the journey from the Autumn 2026 pitch ("An Concierge ;)") to the shipped production system.</p>
+          <span class="card-tag">PDF Slide Decks</span>
+          <h3>7-Slide Presentation &amp; First Pitch</h3>
+          <p>View the designed MOTKARTA architecture slides or the original Autumn 2026 pitch full-screen.</p>
         </div>
-        <div class="card-footer"><span>initial-proposal &amp; presentation-motkarta</span><span>View →</span></div>
-      </a>
+        <div class="card-footer">
+          <a class="btn btn-sm btn-primary" href="#/slides/architecture-deck">7-Slide Deck (PDF)</a>
+          <a class="btn btn-sm" href="#/slides/first-pitch">First Pitch (PDF)</a>
+        </div>
+      </div>
 
       <a class="card" href="#/downloads">
         <div>
@@ -649,11 +684,26 @@ function renderDownloads() {
     </tr>`
   ).join("");
 
+  const pdfRows = PDF_PRESENTATIONS.map(
+    (p) => `
+    <tr>
+      <td><strong>${escapeHtml(p.title)}</strong><div class="reader-path">${escapeHtml(p.path)}</div></td>
+      <td><code>.pdf</code></td>
+      <td class="dl-actions">
+        <a class="btn btn-sm" href="#/slides/${p.id}">View Full-Screen</a>
+        <a class="btn btn-sm btn-primary" href="./${encodeURI(p.path)}" download>Download</a>
+      </td>
+    </tr>`
+  ).join("");
+
   appEl.innerHTML = `
     <div class="section-head" style="margin-top:0;">
       <h1>Downloads &amp; Deliverables</h1>
       <a class="btn btn-accent" href="${GITHUB_ZIP_URL}" target="_blank" rel="noopener noreferrer">Download Full Repository (.zip) ↗</a>
     </div>
+
+    <div class="section-head"><h2>Presentation Slides (${PDF_PRESENTATIONS.length})</h2></div>
+    <table class="dl-table"><thead><tr><th>File</th><th>Format</th><th>Actions</th></tr></thead><tbody>${pdfRows}</tbody></table>
 
     <div class="section-head"><h2>Jupyter Notebooks (${NOTEBOOKS.length})</h2></div>
     <table class="dl-table"><thead><tr><th>File</th><th>Format</th><th>Actions</th></tr></thead><tbody>${nbRows}</tbody></table>
@@ -682,7 +732,9 @@ async function route() {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   const view = parts[0] || "";
 
-  if (view === "notebooks" || view === "notebook") {
+  if (view === "slides") {
+    renderSlides(parts[1]);
+  } else if (view === "notebooks" || view === "notebook") {
     await renderNotebooks(parts[1]);
   } else if (view === "docs" || view === "doc") {
     await renderDocs(parts[1]);

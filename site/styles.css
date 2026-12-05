@@ -73,33 +73,14 @@ a {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.7rem;
   text-decoration: none;
 }
 
-.brand-mark {
-  width: 34px;
-  height: 34px;
-  flex: none;
-}
-
-.brand-text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.1;
-}
-
-.brand-name {
-  font-weight: 800;
-  font-size: 0.98rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.brand-sub {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  color: var(--muted);
+.brand-logo {
+  height: 30px;
+  width: auto;
+  display: block;
+  mix-blend-mode: multiply;
 }
 
 .main-nav ul {
@@ -274,10 +255,11 @@ a {
   text-align: center;
 }
 
-.hero-emblem svg {
-  width: 170px;
-  max-width: 100%;
-  height: auto;
+.hero-emblem img {
+  height: 112px;
+  width: auto;
+  display: block;
+  mix-blend-mode: multiply;
 }
 
 .hero-emblem-word {
@@ -895,13 +877,59 @@ a {
 }
 
 .lightbox-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
   padding: 0.75rem 1rem;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1.5px solid var(--rule-strong);
   background: var(--bg);
+}
+
+/* Full-screen in-app PDF Slide Reader */
+.slides-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  background: #141414;
+}
+
+.slides-topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 1rem;
+  background: var(--bg);
+  border-bottom: 1.5px solid var(--rule-strong);
+  flex-wrap: wrap;
+}
+
+.slides-topbar-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.slides-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.slides-frame {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #222222;
 }
 
 .lightbox-body {
@@ -914,6 +942,20 @@ a {
   width: 100%;
   height: auto;
   display: block;
+}
+
+.lightbox-pdf {
+  width: 100%;
+  height: 78vh;
+  border: 0;
+  display: block;
+  background: #f5f2ea;
+}
+
+.lightbox-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
 }
 
 /* Footer */

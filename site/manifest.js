@@ -312,6 +312,23 @@ export const FIGURES = [
   },
 ];
 
+export const PDF_PRESENTATIONS = [
+  {
+    id: "architecture-deck",
+    path: "docs/Motkarta_AI_Architecture presentation.pdf",
+    title: "MOTKARTA — AI & RAG Architecture Presentation (7 Slides)",
+    shortTitle: "7-Slide Architecture Deck (PDF)",
+    summary: "Visual slide deck: Rådata, 18 independent sources, Forest methodology, Hybrid RAG, Guardrails & RAG Triad.",
+  },
+  {
+    id: "first-pitch",
+    path: "docs/Python final assignment first pitch.pdf",
+    title: "Python AI End-Assignment — Original First Pitch (1 Page)",
+    shortTitle: "Original First Pitch (PDF)",
+    summary: "The initial one-page Autumn 2026 pitch proposing an unbiased Stockholm food map and 'An Concierge ;)'.",
+  },
+];
+
 export const DATA_DOWNLOADS = [
   {
     path: "data/stockholm_food_places_scored.csv",

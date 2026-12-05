@@ -1,7 +1,7 @@
 import { DATA_FILES_FOR_PYODIDE } from "./manifest.js";
 
 const PYODIDE_INDEX = "https://cdn.jsdelivr.net/pyodide/v0.27.5/full/";
-const PYODIDE_MODULE = `${PYODIDE_INDEX}pyodide.mjs`;
+const PYODIDE_SCRIPT = `${PYODIDE_INDEX}pyodide.js`;
 
 let pyodidePromise = null;
 let pyodideInstance = null;
@@ -11,20 +11,49 @@ export function isPyodideLoaded() {
   return pyodideInstance !== null;
 }
 
+function loadPyodideScript() {
+  if (typeof window.loadPyodide === "function") {
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[src="${PYODIDE_SCRIPT}"]`);
+    if (existing) {
+      existing.addEventListener("load", () => resolve(), { once: true });
+      existing.addEventListener("error", () => reject(new Error("Failed to load pyodide.js from jsDelivr")), { once: true });
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = PYODIDE_SCRIPT;
+    script.crossOrigin = "anonymous";
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Failed to load pyodide.js from jsDelivr"));
+    document.head.appendChild(script);
+  });
+}
+
 export async function ensurePyodide(onStatus = () => {}) {
   if (pyodideInstance) return pyodideInstance;
   if (pyodidePromise) return pyodidePromise;
 
   pyodidePromise = (async () => {
     onStatus("busy", "Loading Pyodide WebAssembly runtime...");
-    const { loadPyodide } = await import(PYODIDE_MODULE);
-    const pyodide = await loadPyodide({ indexURL: PYODIDE_INDEX });
+    await loadPyodideScript();
 
-    onStatus("busy", "Loading numpy, pandas & scikit-learn...");
+    if (typeof window.loadPyodide !== "function") {
+      throw new Error("window.loadPyodide is unavailable after script load");
+    }
+
+    const pyodide = await window.loadPyodide({ indexURL: PYODIDE_INDEX });
+
+    onStatus("busy", "Loading numpy, pandas & scikit-learn (~15s first time)...");
     await pyodide.loadPackage(["numpy", "pandas", "scikit-learn"]);
 
     onStatus("busy", "Mounting Stockholm datasets into virtual FS...");
-    pyodide.FS.mkdirTree("data");
+    try {
+      pyodide.FS.mkdirTree("data");
+    } catch {
+      // directory already exists
+    }
     await Promise.all(
       DATA_FILES_FOR_PYODIDE.map(async (relPath) => {
         const res = await fetch(`./${relPath}`);
@@ -39,8 +68,9 @@ export async function ensurePyodide(onStatus = () => {}) {
     return pyodide;
   })().catch((err) => {
     pyodidePromise = null;
-    onStatus("error", `Pyodide failed: ${err.message}`);
-    throw err;
+    const msg = err instanceof Error ? err.message : String(err || "Unknown error");
+    onStatus("error", `Pyodide failed: ${msg}`);
+    throw new Error(msg);
   });
 
   return pyodidePromise;
@@ -49,9 +79,7 @@ export async function ensurePyodide(onStatus = () => {}) {
 export async function resetNotebookNamespace(notebookId, onStatus = () => {}) {
   const pyodide = await ensurePyodide(onStatus);
   if (currentNotebookId !== notebookId) {
-    await pyodide.runPythonAsync(`
-_nb_ns = {"__name__": "__main__"}
-`);
+    await pyodide.runPythonAsync(`_nb_ns = {"__name__": "__main__"}`);
     currentNotebookId = notebookId;
   }
   return pyodide;

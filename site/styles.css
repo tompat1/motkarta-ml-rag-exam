@@ -932,6 +932,123 @@ a {
   background: #222222;
 }
 
+.slides-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 14px 56px;
+  background: #1a1a1a;
+}
+
+.slides-canvas {
+  display: block;
+  background: #ffffff;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.48);
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.slide-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 56px;
+  border-radius: var(--radius);
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  background: rgba(20, 20, 20, 0.78);
+  color: #ffffff;
+  font-size: 1.35rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 140ms ease, transform 140ms ease, opacity 140ms ease;
+}
+
+.slide-arrow:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.slide-arrow:disabled {
+  opacity: 0.22;
+  cursor: not-allowed;
+}
+
+.slide-arrow-prev {
+  left: 12px;
+}
+
+.slide-arrow-next {
+  right: 12px;
+}
+
+.slides-bottombar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 1rem;
+  background: var(--bg);
+  border-top: 1.5px solid var(--rule-strong);
+  flex-wrap: wrap;
+}
+
+.slides-nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.slides-counter {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 96px;
+  text-align: center;
+}
+
+.slides-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.slide-dot {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 0.4rem;
+  border-radius: var(--radius);
+  border: 1.5px solid var(--rule);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.slide-dot[aria-current="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.slides-hint {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
 .lightbox-body {
   padding: 1rem;
   overflow: auto;

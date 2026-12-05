@@ -11,6 +11,9 @@ import {
   githubBlobUrl,
 } from "./manifest.js";
 import { ensurePyodide, isPyodideLoaded, runPythonCell } from "./pyodide-runner.js";
+import { mountPdfSlides } from "./pdf-slides.js";
+
+let activeSlidesCleanup = null;
 
 const appEl = document.getElementById("app");
 const lightbox = document.getElementById("lightbox");
@@ -146,7 +149,7 @@ lightbox?.addEventListener("click", (e) => {
   if (e.target === lightbox) lightbox.close();
 });
 
-function renderSlides(selectedId) {
+async function renderSlides(selectedId) {
   setActiveNav("home");
   const current = PDF_PRESENTATIONS.find((p) => p.id === selectedId) || PDF_PRESENTATIONS[0];
   const encodedUrl = `./${encodeURI(current.path)}`;
@@ -159,7 +162,7 @@ function renderSlides(selectedId) {
   ).join("");
 
   appEl.innerHTML = `
-    <section class="slides-shell" aria-label="${escapeHtml(current.title)}">
+    <section id="slides-shell" class="slides-shell" aria-label="${escapeHtml(current.title)}">
       <div class="slides-topbar">
         <div class="slides-topbar-left">
           <a class="btn btn-sm btn-accent" href="#/">← Back to Overview</a>
@@ -167,13 +170,47 @@ function renderSlides(selectedId) {
         </div>
         <div class="lightbox-actions">
           ${switcherBtns}
+          <button type="button" id="slides-fs-btn" class="btn btn-sm">⛶ Fullscreen</button>
           <a class="btn btn-sm" href="${encodedUrl}" download>Download PDF</a>
-          <a class="btn btn-sm" href="#/" aria-label="Exit full-screen slides">✕ Exit</a>
+          <a class="btn btn-sm" href="#/" aria-label="Exit slides">✕ Exit</a>
         </div>
       </div>
-      <iframe class="slides-frame" src="${encodedUrl}#view=FitH" title="${escapeHtml(current.title)}"></iframe>
+
+      <div id="slides-stage" class="slides-stage">
+        <button type="button" id="slide-arrow-prev" class="slide-arrow slide-arrow-prev" aria-label="Previous slide">←</button>
+        <canvas id="slides-canvas" class="slides-canvas"></canvas>
+        <button type="button" id="slide-arrow-next" class="slide-arrow slide-arrow-next" aria-label="Next slide">→</button>
+      </div>
+
+      <div class="slides-bottombar">
+        <div class="slides-nav-group">
+          <button type="button" id="slide-btn-prev" class="btn btn-sm">← Prev</button>
+          <span id="slides-counter" class="slides-counter">Loading...</span>
+          <button type="button" id="slide-btn-next" class="btn btn-sm">Next →</button>
+        </div>
+        <div id="slides-dots" class="slides-dots" aria-label="Jump to slide"></div>
+        <span class="slides-hint">Keys: ← / → · Space · F fullscreen · Esc exit</span>
+      </div>
     </section>
   `;
+
+  activeSlidesCleanup = await mountPdfSlides({
+    url: encodedUrl,
+    shellEl: document.getElementById("slides-shell"),
+    stageEl: document.getElementById("slides-stage"),
+    canvasEl: document.getElementById("slides-canvas"),
+    statusEl: document.getElementById("slides-counter"),
+    prevBtns: [
+      document.getElementById("slide-arrow-prev"),
+      document.getElementById("slide-btn-prev"),
+    ],
+    nextBtns: [
+      document.getElementById("slide-arrow-next"),
+      document.getElementById("slide-btn-next"),
+    ],
+    dotsEl: document.getElementById("slides-dots"),
+    fullscreenBtn: document.getElementById("slides-fs-btn"),
+  });
 }
 
 function setActiveNav(key) {
@@ -728,12 +765,17 @@ function renderDownloads() {
 /* ==================== ROUTER ==================== */
 
 async function route() {
+  if (activeSlidesCleanup) {
+    activeSlidesCleanup();
+    activeSlidesCleanup = null;
+  }
+
   const hash = window.location.hash || "#/";
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   const view = parts[0] || "";
 
   if (view === "slides") {
-    renderSlides(parts[1]);
+    await renderSlides(parts[1]);
   } else if (view === "notebooks" || view === "notebook") {
     await renderNotebooks(parts[1]);
   } else if (view === "docs" || view === "doc") {

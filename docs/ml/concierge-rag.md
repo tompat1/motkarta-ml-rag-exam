@@ -156,11 +156,11 @@ hours, medium prices or recent verification.
 | --- | --- |
 | Response | `concierge-response-v1` |
 | Corpus | `concierge-facts-v1` |
-| Corrected lexical | `concierge-lexical-v2` |
-| Hybrid ranking | `concierge-hybrid-v2` |
-| Synthesis prompt | `concierge-synthesis-v2` |
+| Corrected lexical | `concierge-lexical-v3` |
+| Hybrid ranking | `concierge-hybrid-v3` |
+| Synthesis prompt | `concierge-synthesis-v3` |
 | Python offline ranking | `concierge-python-lexical-v2` |
-| Global scorer (unchanged) | `transparent-scorer-v1.1` |
+| Global scorer | `transparent-scorer-v1.2` |
 
 No recommendation-event schema or learning behavior changes. Existing shadow
 telemetry remains unchanged; response diagnostics contain counts, timings, versions,
@@ -300,7 +300,7 @@ Motkarta assesses and maintains its Concierge RAG service against the industry-s
 
 - **Faithfulness (Groundedness)**:
   - Measures whether the generated answer derives strictly from retrieved facts without hallucinating.
-  - *Implementation*: **Zero-Hallucination Guardrail**. Google Gemma 4 (`@cf/google/gemma-4-26b-a4b-it`) operates under constrained synthesis: it evaluates the candidate facts and returns a structured JSON selection of verified `factIds`. `validateSynthesis` in `lib/concierge/synthesis.ts` strictly verifies that every returned `factId` exists in the server catalog for that specific venue ID before any text is rendered.
+  - *Implementation*: **Zero-Hallucination Guardrail**. Constrained synthesis (`@cf/meta/llama-3.1-8b-instruct-fast` active in production via `CONCIERGE_SYNTHESIS_MODEL`; `@cf/google/gemma-4-26b-a4b-it` also allowlisted) evaluates the top 10 prioritized candidate facts per card (`temperature=0`, `max_tokens=250`) and returns a structured JSON selection of verified `factIds`. `validateSynthesis` in `lib/concierge/synthesis.ts` strictly verifies that every returned `factId` exists in the server catalog for that specific venue ID before any text is rendered.
 - **Answer Relevance**:
   - Verifies that the response answers the user's intent rather than providing tangential recommendations.
   - *Implementation*: `parseIntent` in `lib/concierge/intent.ts` extracts cuisine, dish, locality, price, and distance intents. Unsupported questions or out-of-boundary queries trigger honest clarification (`status: "clarification"`).
@@ -372,7 +372,7 @@ To guarantee zero-hallucination and evidence compliance:
 ## Coordinate-Grounded Geography, Waterfront & Resilience Updates (2026-12-02)
 
 ### 1. Stockholm Landmark, Venue Proximity, Shoreline & Compass Retrieval (`lib/concierge/geography.ts`)
-- **Landmark & Station Proximity**: Resolves 55+ Stockholm transit hubs, squares, museums, parks, and streets (`T-Centralen`, `Slussen`, `Odenplan`, `Mariatorget`, `Stureplan`, `Fotografiska`, `Dramaten`, `Skansen`, `Globen`, `Kungsträdgården`, `Humlegården`, etc.) without requiring browser GPS. Supports explicit radii (`inom 500 m från Slussen`, `within 1.5 km of T-Centralen`, `gångavstånd` = `0.8 km`, default `1.2 km` with `2.5 km` sparse fallback) and crosses district boundaries naturally.
+- **Landmark & SL Rail Station Proximity (`318` stations + curated hubs)**: Merges all `318` official SL Stockholm rail stations (`143` Tunnelbana, `72` Pendeltåg, `131` Lokalbana / Tvärbanan / Roslagsbanan / Saltsjöbanan / Spårväg City from `data/stockholm-transit-stations.json` via `execution/sync_sl_transit.py`) with 55+ curated squares, museums, parks, and streets without requiring browser GPS. Also enriches `3,145 / 3,301` venues within `800 m` of a rail station with deterministic `transit` facts (`field: "transit"`, excluded from `facts.document` to avoid Vectorize hash drift) so `near_public_transport` queries (*"restaurang nära tunnelbanan"*, *"coffee near pendeltåg"*) return verified results. Supports explicit radii (`inom 500 m från Skanstull`, `within 1.5 km of T-Centralen`, `gångavstånd` = `0.8 km`, default `1.2 km` with `2.5 km` sparse fallback) and crosses district boundaries naturally.
 - **Catalog-Venue Proximity**: Queries such as `"bar nära Drop Coffee"` resolve the anchor venue's coordinates from the live catalog, exclude the anchor itself, sort matching neighbors by Haversine distance, and attach `distanceKm` + `geoSummary` (e.g., `55 m från Drop Coffee Roasters`) to each card.
 - **Waterfront & Shoreline Proximity (`sjöutsikt` / `waterfront`)**: Combines explicit waterfront tags/quays (`Norr/Söder Mälarstrand`, `Strandvägen`, `Skeppsbron`, `Skeppsholmen`, `Fjäderholmarna`, `Stadsgårdshamnen`, `Hammarby Kaj`) with polyline distance (`distanceToStockholmShorelineKm <= 0.16 km`) across Mälaren, Saltsjön, Djurgårdsbrunnskanalen, Brunnsviken, Hammarby Sjö, and Årstaviken.
 - **Geographic Extremes & Compass Quadrants**: Deterministically ranks `nordligaste`/`northernmost`, `sydligaste`/`southernmost`, `östligaste`/`easternmost`, `västligaste`/`westernmost`, `mest centrala`/`most central` (distance to Sergels Torg `59.3326, 18.0649`), and compass quadrants (`norra/södra/östra/västra Stockholm`).

@@ -205,7 +205,7 @@ module, while preserving the event contract and deterministic hidden-gem gates.
 Current contract decisions:
 
 - Impression `result_position` is zero-based.
-- `model_version` is `transparent-scorer-v1.1` for deterministic app ranking.
+- `model_version` is `transparent-scorer-v1.2` for deterministic app ranking.
 - Idempotency is enforced through `idempotency_key`; impression keys include a
   per-result-set identity plus a complete context hash.
 - `expires_at`, `schema_version` and `privacy_version` are stored with new rows.
@@ -326,14 +326,20 @@ request; do not silently choose whichever version supports the desired outcome.
 
 Address these through explicit migrations, not opportunistic renaming.
 
-## Concierge architecture update (2026-09-05, activated in production)
+## Concierge architecture update (2026-12-07, RAG-24 live in production)
 
 The Pages production owner is `functions/api/concierge.ts`, with pure modules in
-`lib/concierge/`. The server trusts D1, performs hybrid vector (BGE-M3 on Vectorize
-`motkarta-concierge-preview-v1`) + lexical retrieval, rechecks current evidence and
-lifecycle, and validates constrained Gemma 4 (`@cf/google/gemma-4-26b-a4b-it`) fact-ID
-synthesis. Public AI RAG is active in production (`wrangler.toml`). The browser sends
+`lib/concierge/`. The server loads D1 + static `ASSETS` concurrently (preserving
+fail-closed D1 publication visibility and `vectorId`+hash hydration), performs hybrid
+vector (`@cf/baai/bge-m3` on Vectorize `motkarta-concierge-preview-v1`, `3,292`
+vectors) + lexical retrieval with `318` official SL Stockholm rail station anchors
+(`data/stockholm-transit-stations.json`), rechecks current evidence and lifecycle, and
+validates constrained fact-ID synthesis (`@cf/meta/llama-3.1-8b-instruct-fast` active
+in production; `@cf/google/gemma-4-26b-a4b-it` allowlisted) behind the `weur`-hinted
+`motkarta-concierge-ai-gate` Worker (`5 req/min/client`, `200 units/day`). Automatic
+fail-closed fallback to `lexical + template` remains active on any outage. Public AI
+RAG is active in production (`wrangler.toml`, `3b41c92`). The browser sends
 query/context and renders cards by ID. Python is an offline adapter. This supersedes
-section 7’s incomplete owner inventory. See [Concierge RAG](concierge-rag.md) for the
-implemented boundaries and deliberate Python/TypeScript differences. The global scorer
-formula/version is unchanged.
+section 7’s incomplete owner inventory. See [Concierge RAG](concierge-rag.md) and
+[RAG Release Evidence](rag-release-evidence.md) for the implemented boundaries and
+live qualification evidence. The global scorer version is `transparent-scorer-v1.2`.

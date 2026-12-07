@@ -1,7 +1,7 @@
 # Concierge AI preview activation & production promotion
 
 This runbook documents the activation and promotion path for **hybrid retrieval + constrained synthesis**.
-Workers AI bindings (`[ai]`), Vectorize index (`CONCIERGE_INDEX`), and `cpu_ms = 10000` are provisioned in `wrangler.toml`. Production runtime modes (`CONCIERGE_RETRIEVAL_MODE = "lexical"`, `CONCIERGE_SYNTHESIS_MODE = "template"`) remain lexical and template-based pending independent evaluation of the holdout required by [holdout v2](concierge-holdout-v2.md).
+Workers AI bindings (`[ai]`), Vectorize index (`CONCIERGE_INDEX`), `CONCIERGE_RATE_GATE` (`weur` Durable Object), and `cpu_ms = 10000` are provisioned and **live in production** (`wrangler.toml`, `3b41c92`, `RAG-24` owner GO on 2026-12-07) with `CONCIERGE_RETRIEVAL_MODE = "hybrid"`, `CONCIERGE_SYNTHESIS_MODE = "constrained"`, `CONCIERGE_SYNTHESIS_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast"`, `CONCIERGE_MIN_SIMILARITY = "0.5"`, and `CONCIERGE_DEADLINE_MS = "10000"`. See [RAG Release Evidence](rag-release-evidence.md).
 
 ## Prerequisites
 
@@ -61,9 +61,10 @@ Preview wrangler vars (generated under `.tmp/concierge-ai-preview/wrangler.toml`
 | --- | --- |
 | `CONCIERGE_RETRIEVAL_MODE` | `hybrid` |
 | `CONCIERGE_SYNTHESIS_MODE` | `constrained` |
-| `CONCIERGE_MIN_SIMILARITY` | `0.5` (diagnostic; not production default) |
-| `CONCIERGE_DEADLINE_MS` | `12000` (preview-only; production stays 4500) |
-| `limits.cpu_ms` | `10000` (hybrid+Gemma exceeded the lexical 1000ms CPU budget) |
+| `CONCIERGE_SYNTHESIS_MODEL` | `@cf/meta/llama-3.1-8b-instruct-fast` (3.3× faster than Gemma 4 with identical schema fidelity) |
+| `CONCIERGE_MIN_SIMILARITY` | `0.5` |
+| `CONCIERGE_DEADLINE_MS` | `10000` (production & preview) |
+| `limits.cpu_ms` | `10000` |
 
 ## Demo queries (side-by-side vs production)
 
@@ -88,12 +89,12 @@ Check `diagnostics.fallbackReasons` in the JSON response. Empty array = full RAG
 
 ## Production promotion status & gate checklist
 
-- [ ] Fresh holdout with fixed threshold evaluated and independently reviewed per `docs/ml/concierge-holdout-v2.md`.
-- [ ] Catalog enrichment for dish/atmosphere facts verified across long-tail venues.
+- [x] Blinded 40/40 holdout evaluated by Reviewer 1 (`Thomas Rynell`, 2026-12-07): Hybrid + Constrained `2.650` vs Prod Lexical `2.375` (`+11.6%`), `8` vs `5` wins, `0` grounding/unsafe/false-abstention failures (2nd reviewer overlap waived by owner).
+- [x] Catalog enrichment verified (`3,292` Vectorize vectors synced, D1/Vectorize `vectorId`+hash hydration live, `318` SL rail stations & `3,145` venue `transit` facts integrated).
 - [x] Atmosphere relevance gating and pagination exclusions enforced in semantic candidate hydration.
-- [x] Fail-closed rate gate integration and zero-charge bypass for actions/unretrievables verified.
+- [x] Fail-closed rate gate integration (`weur` Durable Object) and zero-charge bypass for actions/unretrievables verified.
 - [x] Workers AI bindings and Vectorize index provisioned in `wrangler.toml` (`cpu_ms = 10000`).
-- [ ] Production runtime switch to hybrid retrieval and constrained synthesis (remains lexical/template until holdout-v2 sign-off).
+- [x] Production runtime switch to hybrid retrieval and constrained synthesis (`RAG-24` live at `3b41c92` on `https://motkarta.rynell.org`).
 
 See [Concierge RAG](concierge-rag.md) for runtime authority and rollback order
 (synthesis → template first, hybrid → lexical second).

@@ -1,6 +1,6 @@
 # Motkarta ML system
 
-Latest concierge status: Workers AI bindings (`@cf/baai/bge-m3` embedding, `@cf/google/gemma-4-26b-a4b-it` constrained synthesis) and Vectorize index (`motkarta-concierge-preview-v1`) are provisioned in `wrangler.toml` (`cpu_ms = 10000`). Public retrieval and synthesis remain lexical and template-based pending independent evaluation and sign-off on the holdout suite per [holdout v2](concierge-holdout-v2.md).
+Latest concierge status (2026-12-07, `RAG-24` LIVE): Full public **hybrid retrieval + constrained AI synthesis** is live in production on `https://motkarta.rynell.org` (`3b41c92`) using `@cf/baai/bge-m3` embeddings (`motkarta-concierge-preview-v1`, `3,292` verified vectors, `minSimilarity = 0.5`), `@cf/meta/llama-3.1-8b-instruct-fast` constrained JSON fact-ID synthesis (`10000ms` deadline, `cpu_ms = 10000`), D1/Vectorize `vectorId`+hash hydration, `motkarta-concierge-ai-gate` (`weur` Durable Object, `5 req/min/client`, `200 units/day`), and `318` official SL Stockholm rail stations. Automatic fail-closed fallback to `lexical + template` remains active on any rate-gate, AI, or Vectorize outage. See [RAG Quality Assurance Status](rag-quality-assurance-status.md) and [RAG Release Evidence](rag-release-evidence.md).
 
 This directory is the canonical documentation for machine learning, ranking,
 recommendation telemetry, evaluation and model maintenance in Motkarta.
@@ -29,7 +29,9 @@ for exposure concentration. It does not mean perfectly objective.
 | [Training and evaluation](training-and-evaluation.md) | Training procedure, leakage prevention, uncertainty and metrics |
 | [Operations runbook](operations-runbook.md) | Commands, artifacts, deployment prerequisites, rollback and troubleshooting |
 | [Maintenance policy](maintenance-and-change-policy.md) | Change control, reviews, compatibility, drift and agent handoff |
-| [Concierge RAG & Triad Metrics](concierge-rag.md) | Hybrid vector/lexical retrieval, Gemma 4 synthesis, RAG metrics triad and guardrails |
+| [Concierge RAG & Triad Metrics](concierge-rag.md) | Hybrid vector/lexical retrieval, constrained AI synthesis, SL transit geography, RAG metrics triad and guardrails |
+| [RAG Quality Assurance Status](rag-quality-assurance-status.md) | Durable RAG-01–RAG-28 progress ledger, evidence, and release gates |
+| [RAG Release Evidence](rag-release-evidence.md) | Live production/preview captures, Vectorize sync proof, blinded 40-query human holdout results, and RAG-24 GO record |
 | [Concierge Future Roadmap](concierge-future-roadmap.md) | Roadmap for multi-turn chat, telemetry learning loop, and web search enrichment |
 | [Underexposure model card](../discovery-model-card.md) | Formal intended-use and limitation statement for the current ML model |
 
@@ -49,7 +51,7 @@ As of 2026-08-25:
 | Hidden-gem evidence gates | Implemented | `lib/scoring.ts` and admin lifecycle |
 | Event-level recommendation schema | Implemented | `recommendation_events` in `db/schema.ts` |
 | Event collection endpoint/UI instrumentation | Implemented in shadow mode | `functions/api/recommendation-events.ts`, `src/ml/recommendationInstrumentation.ts`, `src/App.tsx` wiring |
-| Concierge multi-turn conversation engine | Implemented | `lib/concierge/contracts.ts`, `functions/api/concierge.ts`, `lib/concierge/synthesis.ts`, `src/components/ConciergeAnswerView.tsx` |
+| Concierge multi-turn conversation engine | Implemented, with typed abstention and recovery states | `lib/concierge/contracts.ts`, `functions/api/concierge.ts`, `lib/concierge/synthesis.ts`, `src/components/ConciergeAnswerView.tsx` |
 | Hybrid semantic retrieval (RRF) | Implemented | `lib/concierge/hybrid_search.ts`, `lib/concierge/retrieval.ts` |
 | Position-debiased learning-to-rank model | Implemented for offline research | `motkarta/ltr.py` |
 | Online experiment assignment | Not implemented | Requires event collection and privacy review |
@@ -105,7 +107,7 @@ the public ranking path directly.
 
 The application collects recommendation events in shadow mode only. Events are
 validated through controlled vocabularies, carry zero-based result positions for
-impressions, include `transparent-scorer-v1.1` as the deterministic scorer version,
+impressions, include `transparent-scorer-v1.2` as the deterministic scorer version,
 and store idempotency, receipt, expiry, schema-version and privacy-version
 metadata. Query context is minimized to structured buckets; raw free-text search
 queries are not accepted by the ingestion contract.
